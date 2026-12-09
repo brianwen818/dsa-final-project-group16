@@ -25,6 +25,7 @@
   bottom: 0;
   width: 150px;
   transform-origin: 50% 60%;
+  z-index: 1;
 }
 .rider { width: 100%; height: auto; display: block; }
 .rider .core { filter: drop-shadow(0 0 10px currentColor); }
@@ -163,6 +164,7 @@
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fecaca, #dc2626 60%, #7f1d1d);
   border: 6px solid #fca5a5;
+  z-index: 2; /* 拳頭硬幣從騎士前方朝使用者飛來 */
   opacity: 0;
   animation: coin 2.3s cubic-bezier(0.6, 0, 0.9, 0.4) forwards;
 }

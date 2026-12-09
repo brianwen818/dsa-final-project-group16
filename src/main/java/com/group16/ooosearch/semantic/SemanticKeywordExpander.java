@@ -49,6 +49,11 @@ public class SemanticKeywordExpander implements KeywordExpander {
     private static final Pattern ASCII_WORD = Pattern.compile("[A-Za-z0-9]+");
     /** jieba 不會切日文，含平假名的候選詞多半是助詞碎片（例如「とストレスと」）；片假名詞（例如「シャム」）保留。 */
     private static final Pattern HIRAGANA = Pattern.compile("\\p{IsHiragana}");
+    /** 數量詞（「一枚」「兩枚」「三個」）：只是數量，不是概念。 */
+    private static final Pattern MEASURE = Pattern.compile(
+            "^[一二兩两三四五六七八九十百幾几數数多每]+[個个枚隻只名位件種种次集話话回人號号代]$");
+    /** 斷詞碎片：開頭是「所、被、將、把、從…」或結尾是「成、了、的、著、過…」的詞（「所開發」「碎成」）。 */
+    private static final Pattern FRAGMENT = Pattern.compile("^[所被將将把從从於于讓让]\\p{IsHan}+|\\p{IsHan}+[成了的著着過过地得]$");
 
     private final TfIdfAnalyzer analyzer;
     private final List<String> excludes;
@@ -132,7 +137,8 @@ public class SemanticKeywordExpander implements KeywordExpander {
     /** 是一個詞，而且不是已知寫法、不是已知寫法的碎片、也不是其他作品或雜訊。 */
     boolean isUseful(String word, Set<String> knownForms) {
         if (!WORD.matcher(word).matches() || (ASCII_WORD.matcher(word).matches() && word.length() < 4)
-                || HIRAGANA.matcher(word).find()) {
+                || HIRAGANA.matcher(word).find() || MEASURE.matcher(word).matches()
+                || FRAGMENT.matcher(word).matches()) {
             return false;
         }
         String w = word.toLowerCase(Locale.ROOT);

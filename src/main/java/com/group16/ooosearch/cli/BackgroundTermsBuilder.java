@@ -33,6 +33,7 @@ public class BackgroundTermsBuilder {
             "假面騎士電王", "假面騎士Decade", "假面騎士W", "假面騎士Fourze", "假面騎士Wizard", "假面騎士Build");
     private static final String CHARACTER_LIST_SUFFIX = "角色列表";
     private static final int MIN_COUNT = 2;
+    private static final List<String> VARIANTS = List.of("zh-tw", "zh-cn");
 
     public static void main(String[] args) throws IOException {
         PageFetcher fetcher = new PageFetcher(new PageCache());
@@ -44,15 +45,17 @@ public class BackgroundTermsBuilder {
         List<WebPage> pages = new ArrayList<>();
         for (String title : ZH_BACKGROUND) {
             for (String t : List.of(title, title + CHARACTER_LIST_SUFFIX)) {
-                try {
-                    pages.add(zh.parse(t, "zh-tw"));
-                    System.out.println("已抓取：" + t);
-                } catch (IOException e) {
-                    System.out.println("略過（不存在或抓取失敗）：" + t);
+                // 繁體與簡體各抓一次：網頁有繁有簡（萌娘百科是簡體），泛用詞兩種寫法都要在背景中
+                for (String variant : VARIANTS) {
+                    try {
+                        pages.add(zh.parse(t, variant));
+                        System.out.println("已抓取：" + t + "（" + variant + "）");
+                    } catch (IOException e) {
+                        System.out.println("略過（不存在或抓取失敗）：" + t + "（" + variant + "）");
+                    }
                 }
             }
         }
-
         Map<String, Integer> counts = new HashMap<>();
         long total = 0;
         for (WebPage page : pages) {
@@ -68,7 +71,7 @@ public class BackgroundTermsBuilder {
 
         List<String> lines = new ArrayList<>();
         lines.add("# 背景詞頻表：其他 6 部假面騎士作品的台版維基條目（含角色列表），由 cli/BackgroundTermsBuilder 產生，請勿手動修改");
-        lines.add("# 來源條目：" + String.join("、", ZH_BACKGROUND) + "（各加上角色列表）");
+        lines.add("# 來源條目：" + String.join("、", ZH_BACKGROUND) + "（各加上角色列表；繁體 zh-tw 與簡體 zh-cn 各一份）");
         lines.add("# 格式：詞<TAB>次數；只列出至少 " + MIN_COUNT + " 次的詞");
         lines.add(BackgroundTerms.TOTAL_KEY + "\t" + total);
         for (Map.Entry<String, Integer> row : rows) {

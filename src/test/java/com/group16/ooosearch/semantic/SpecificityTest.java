@@ -45,6 +45,17 @@ class SpecificityTest {
         assertTrue(withSpec.contains("紫色硬幣"), withSpec.toString());
     }
 
+    @Test
+    void measureWordsAndSegmentationFragmentsAreNotExpansions() {
+        SemanticKeywordExpander expander = new SemanticKeywordExpander(Path.of("data", "stopwords.txt"));
+        for (String bad : List.of("一枚", "兩枚", "三個", "所開發", "碎成", "體內成")) {
+            assertFalse(expander.isUseful(bad, Set.of()), bad);
+        }
+        for (String good : List.of("暹羅貓", "外科", "人造", "結篇", "成員")) {
+            assertTrue(expander.isUseful(good, Set.of()), good);
+        }
+    }
+
     private static List<String> words(List<TfIdfAnalyzer.CandidateWord> candidates) {
         return candidates.stream().map(TfIdfAnalyzer.CandidateWord::getWord).toList();
     }
