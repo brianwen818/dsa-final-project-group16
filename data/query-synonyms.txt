@@ -11,3 +11,4 @@
 鳥 | 鳥類, 鸟, bird, birds
 恐龍 | 恐龙, 恐竜, dinosaur, dinosaurs
 變身 | 变身, 変身, transform, transformation, henshin
+罐頭小機械 | カンドロイド, Candroid, Candroids

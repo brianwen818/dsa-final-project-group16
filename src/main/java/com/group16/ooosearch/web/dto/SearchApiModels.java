@@ -23,8 +23,18 @@ public final class SearchApiModels {
             List<String> highlightTerms,
             boolean partial,
             List<PassageDto> bestAnswers,
-            String failure
+            String failure,
+            String bridgeNote,
+            List<PassageDto> bridgeAnswers
     ) {
+        public SearchResponseDto(String query, long elapsedMs, boolean fromCache,
+                                 List<ExpandedKeywordDto> expandedKeywords, List<SiteResultDto> results,
+                                 List<String> notes, List<String> suggestions, List<String> highlightTerms,
+                                 boolean partial, List<PassageDto> bestAnswers, String failure) {
+            this(query, elapsedMs, fromCache, expandedKeywords, results, notes, suggestions, highlightTerms, partial,
+                    bestAnswers, failure, null, List.of());
+        }
+
         public SearchResponseDto(String query, long elapsedMs, boolean fromCache,
                                  List<ExpandedKeywordDto> expandedKeywords, List<SiteResultDto> results) {
             this(query, elapsedMs, fromCache, expandedKeywords, results, List.of(), List.of(), List.of(), false,
@@ -34,7 +44,7 @@ public final class SearchApiModels {
         /** 同一份結果，標成來自快取。 */
         public SearchResponseDto fromCacheCopy() {
             return new SearchResponseDto(query, 0L, true, expandedKeywords, results, notes, suggestions,
-                    highlightTerms, partial, bestAnswers, failure);
+                    highlightTerms, partial, bestAnswers, failure, bridgeNote, bridgeAnswers);
         }
     }
 

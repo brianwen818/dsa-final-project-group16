@@ -26,6 +26,7 @@ import com.group16.ooosearch.search.DuckDuckGoProvider;
 import com.group16.ooosearch.search.MediaWikiProvider;
 import com.group16.ooosearch.search.InputGuard;
 import com.group16.ooosearch.search.QueryBridge;
+import com.group16.ooosearch.search.TaxonBridge;
 import com.group16.ooosearch.search.QueryScope;
 import com.group16.ooosearch.search.QuestionParser;
 import com.group16.ooosearch.search.QueryTranslator;
@@ -82,6 +83,10 @@ public class RealSearchEngine implements SearchEngine {
     private final SemanticKeywordExpander expander;
     private final ImageFinder imageFinder;
     private final QueryTranslator translator;
+    /** 動物 → 核心硬幣（連 Wikidata）；null 表示不用（測試不連網）。 */
+    private TaxonBridge taxonBridge = null;
+    /** 「慾望」保底回答（所有無關查詢共用，算一次就記住）。 */
+    private List<Passage> desireAnswers = null;
     private Consumer<String> progress = message -> { };
     private List<ExpansionRound> lastRounds = List.of();
     private Duration timeBudget = null;
@@ -114,7 +119,7 @@ public class RealSearchEngine implements SearchEngine {
                 List.of(new MediaWikiProvider(fetcher), new DuckDuckGoProvider(fetcher)),
                 keywords, QUERY_SYNONYMS_FILE,
                 new SemanticKeywordExpander(STOPWORDS_FILE, EXPANSION_EXCLUDES_FILE, keywords),
-                new WikidataTranslator(fetcher));
+                new WikidataTranslator(fetcher)).withTaxonBridge(new TaxonBridge(fetcher));
     }
 
     /** 設定進度訊息的輸出（例如 System.out::println）；預設不輸出。 */
@@ -129,6 +134,12 @@ public class RealSearchEngine implements SearchEngine {
      */
     public RealSearchEngine withTimeBudget(Duration budget) {
         this.timeBudget = budget;
+        return this;
+    }
+
+    /** 設定動物 → 核心硬幣的橋接（createDefault 會設定；測試可不設以免連網）。 */
+    public RealSearchEngine withTaxonBridge(TaxonBridge bridge) {
+        this.taxonBridge = bridge;
         return this;
     }
 
@@ -216,6 +227,26 @@ public class RealSearchEngine implements SearchEngine {
         }
 
         Keyword topic = QueryScope.findTopic(baseKeywords);
+        // 單一個比對不到的詞：先查類別橋接表，再查生物分類樹（動物 → 核心硬幣）
+        if (QueryScope.splitTerms(query).size() == 1 && QueryScope.analyze(query, List.of(), synonymsFile, baseKeywords)
+                .matches().get(0).kind() == QueryScope.MatchKind.NONE) {
+            java.util.Optional<QueryBridge.Result> category = QueryBridge.category(query);
+            if (category.isPresent()) {
+                bridgeNotes.add(category.get().note());
+                progress.accept(category.get().note());
+                query = category.get().query();
+            } else if (taxonBridge != null) {
+                java.util.Optional<TaxonBridge.Result> taxon = taxonBridge.lookup(query);
+                if (taxon.isPresent()) {
+                    String note = "「" + query + "」在生物分類上往上找：" + taxon.get().shortPath()
+                            + "。它" + taxon.get().reason() + "，改為搜尋「" + taxon.get().combo() + "」";
+                    bridgeNotes.add(note);
+                    progress.accept(note);
+                    query = taxon.get().combo();
+                }
+            }
+        }
+
         List<String> translations = translate(query);
         QueryScope.Analysis analysis = QueryScope.analyze(query, translations, synonymsFile, baseKeywords);
         Keyword queryKeyword = analysis.combined();
@@ -302,8 +333,39 @@ public class RealSearchEngine implements SearchEngine {
                 .withDetails(notes, analysis.suggestions(), highlightTerms(queryKeyword), timeUp);
         if (response.getBestPassages(1).isEmpty()) {
             response.withFailure(analysis.suggestions().isEmpty() ? "NO_RESULTS" : "TYPO");
+            if (analysis.suggestions().isEmpty() && !timeUp && !DESIRE.equals(query)) {
+                // 最後一招：想要任何東西都是「慾望」，而慾望正是 OOO 的主題
+                List<Passage> desire = desireAnswers();
+                if (!desire.isEmpty()) {
+                    response.withBridge("你搜的「" + original + "」和 OOO 沒有直接關係。不過，想要「" + original
+                            + "」也是一種慾望，而慾望正是 OOO 的主題：貪婪與 Yummy 都是從人的慾望誕生的。", desire);
+                }
+            }
         }
         return response;
+    }
+
+    /** 保底回答用的查詢。 */
+    static final String DESIRE = "慾望";
+
+    /** 「慾望」的最相關段落，第一次需要時搜尋一次並記住（data/cache 有網頁時約 30 秒）。 */
+    private List<Passage> desireAnswers() throws IOException {
+        if (desireAnswers == null) {
+            progress.accept("準備保底回答：搜尋「" + DESIRE + "」…");
+            Duration budget = timeBudget;
+            timeBudget = null; // 保底回答不受這次查詢剩餘時間影響，但只算一次
+            try {
+                // 挑「慾望」出現最多次的段落（同次數再看分數），而不是 OOO 關鍵字最密的段落
+                List<Passage> all = new ArrayList<>();
+                run(DESIRE).getAllPassages().values().forEach(all::addAll);
+                all.sort(java.util.Comparator.comparingInt(Passage::queryCount).reversed()
+                        .thenComparing(java.util.Comparator.comparingDouble(Passage::score).reversed()));
+                desireAnswers = List.copyOf(all.subList(0, Math.min(3, all.size())));
+            } finally {
+                timeBudget = budget;
+            }
+        }
+        return desireAnswers;
     }
 
     /** 超過時間上限了嗎（第一次超過時記錄下來，回應會標成不完整）。 */

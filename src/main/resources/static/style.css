@@ -334,6 +334,12 @@ a.passage-path:hover { text-decoration: underline; }
 .best-answer h2::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--color-primary); }
 .best-answer .best-site { font-size: var(--text-xs); color: var(--color-muted-foreground); margin: -2px 0 var(--space-2); }
 
+/* 橋接回答：找不到直接相關內容時，從「慾望」接過來 */
+.result-card.bridge-answer { border: 2px dashed var(--color-accent); background: linear-gradient(180deg, #f5f3ff, var(--color-card) 140px); }
+.bridge-answer h2 { margin: 0 0 var(--space-2); font-size: var(--text-base); color: var(--color-accent); }
+.bridge-intro { margin: 0 0 var(--space-2); color: var(--color-text-soft); font-size: var(--text-sm); line-height: 1.7; }
+.bridge-answer .best-site { font-size: var(--text-xs); color: var(--color-muted-foreground); margin: -2px 0 var(--space-2); }
+
 /* 載入中的骨架（保留版面、不閃爍） */
 .skeleton { display: grid; gap: var(--space-4); }
 .skeleton-card {

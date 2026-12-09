@@ -123,4 +123,22 @@ public class SearchResponse {
         all.sort(java.util.Comparator.comparingDouble(Passage::score).reversed());
         return all.subList(0, Math.min(n, all.size()));
     }
+
+    private String bridgeNote = null;
+    private List<Passage> bridgePassages = List.of();
+
+    /** 找不到直接相關的內容時，改從 OOO 的主題（慾望）接過去的說明與段落。 */
+    public SearchResponse withBridge(String note, List<Passage> passages) {
+        this.bridgeNote = note;
+        this.bridgePassages = List.copyOf(passages);
+        return this;
+    }
+
+    public String getBridgeNote() {
+        return bridgeNote;
+    }
+
+    public List<Passage> getBridgePassages() {
+        return bridgePassages;
+    }
 }

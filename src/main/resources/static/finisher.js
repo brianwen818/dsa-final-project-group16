@@ -215,7 +215,9 @@ const Finisher = (() => {
       </div>`;
     overlay.querySelector(".shout").textContent = move.shout;
     overlay.querySelector(".move-name").textContent = move.name;
-    overlay.querySelector(".move-explain").textContent = move.explain;
+    overlay.querySelector(".move-explain").textContent = opts.hasBridge
+      ? `${move.explain} 不過，關掉這張卡片後，下面有一段從 OOO 的主題「慾望」接過來的內容。`
+      : move.explain;
 
     const suggestBox = overlay.querySelector(".move-suggest");
     (opts.suggestions || []).forEach((s) => {

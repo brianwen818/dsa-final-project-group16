@@ -83,6 +83,52 @@ public final class QueryBridge {
         COMBOS.put(Set.of("暴龍", "恐龍"), "翼角暴組合");
     }
 
+    /**
+     * 類別橋接表：和 OOO 沒有直接關係、但劇中有對應的東西（2026-12-10）。只收能在劇中資料查證的對應：
+     * 罐頭小機械（カンドロイド）、一般硬幣（セルメダル）、多國料理店（クスクシエ）見 data/keywords.txt 與快取的維基頁；
+     * 會長的「Happy Birthday!」、映司的內褲與旅行、安卡的冰棒見 evaluation/questions.csv 的參考答案；
+     * 第 13 話標題「暹羅貓與壓力與天才外科醫」見快取的集數頁。
+     */
+    record Category(String target, String reason) {
+    }
+
+    private static final Map<String, Category> CATEGORIES = new HashMap<>();
+
+    private static void category(Category c, String... words) {
+        for (String w : words) {
+            CATEGORIES.put(w.toLowerCase(java.util.Locale.ROOT), c);
+        }
+    }
+
+    static {
+        category(new Category("罐頭小機械", "OOO 裡的科技小道具是鴻上基金會的罐頭小機械（Candroid）"),
+                "手機", "電話", "智慧型手機", "機器人", "科技", "電腦", "平板", "ai", "人工智慧", "robot", "phone",
+                "smartphone", "computer", "technology", "gadget");
+        category(new Category("一般硬幣", "劇中最像錢的東西是一般硬幣（Cell Medal）"),
+                "錢", "金錢", "股票", "投資", "台積電", "銀行", "薪水", "存款", "比特幣", "money", "stock", "stocks",
+                "bank", "cash", "bitcoin", "salary");
+        category(new Category("多國料理店", "主角們打工、聚在一起的地方是多國料理店（Cous Coussier）"),
+                "食物", "美食", "餐廳", "料理", "晚餐", "午餐", "早餐", "food", "restaurant", "dinner", "lunch");
+        category(new Category("鴻上光生", "鴻上會長的口頭禪是「Happy Birthday!」"),
+                "生日", "蛋糕", "慶生", "birthday", "cake");
+        category(new Category("火野映司", "火野映司旅行時只帶一點零錢和一條內褲"),
+                "內褲", "旅行", "旅遊", "背包客", "underwear", "travel", "backpacker");
+        category(new Category("冰棒", "安卡最喜歡吃冰棒"),
+                "冰淇淋", "霜淇淋", "冰品", "ice cream", "dessert", "甜點");
+        category(new Category("第13話", "第 13 集的標題是「暹羅貓與壓力與天才外科醫」"),
+                "醫生", "外科", "外科醫生", "醫院", "doctor", "surgeon", "hospital");
+    }
+
+    /** 類別橋接：查詢（整句）在表中時，回傳要改搜的 OOO 概念與說明。 */
+    public static java.util.Optional<Result> category(String query) {
+        Category c = CATEGORIES.get(query.strip().toLowerCase(java.util.Locale.ROOT));
+        if (c == null) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(new Result(c.target(), true,
+                "「" + query.strip() + "」和 OOO 沒有直接關係，不過" + c.reason() + "，改為搜尋「" + c.target() + "」"));
+    }
+
     private static final Pattern NUMBER = Pattern.compile("^(?:第\\s*)?(\\d{1,3})\\s*(?:集|話|话|回|ep|episode)?$",
             Pattern.CASE_INSENSITIVE);
     /** 會被看成 O 的字元：數字 0、〇、○、◯、⭕、西里爾與希臘字母 O。 */

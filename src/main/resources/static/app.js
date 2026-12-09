@@ -89,8 +89,9 @@ async function runSearch(rawQuery) {
       renderNotes(data);
       renderExpandedKeywords(data.expandedKeywords || []);
       renderResults(data.results || [], data);
+      renderBridge(data);
       if (data.failure && data.failure !== "EMPTY") {
-        finisher(data.failure, data.query, data.suggestions || []);
+        finisher(data.failure, data.query, data.suggestions || [], !!data.bridgeNote);
       }
       return;
     }
@@ -112,11 +113,12 @@ async function runSearch(rawQuery) {
 }
 
 /** 回答不出來：放出必殺技（finisher.js）。 */
-function finisher(type, query, suggestions) {
+function finisher(type, query, suggestions, hasBridge) {
   if (typeof Finisher === "undefined") return;
   Finisher.play(type, {
     query,
     suggestions,
+    hasBridge,
     onSuggest: (s) => {
       queryInput.value = s;
       runSearch(s);
@@ -272,6 +274,23 @@ function renderResults(results, data) {
 
     resultsSection.appendChild(card);
   });
+}
+
+/** 找不到直接相關的內容時，從 OOO 的主題（慾望）接過去的回答。 */
+function renderBridge(data) {
+  if (!data.bridgeNote || !(data.bridgeAnswers || []).length) return;
+  const card = document.createElement("article");
+  card.className = "result-card bridge-answer";
+  const terms = ["慾望", "欲望", "Yummy", "ヤミー", "貪婪", "グリード"];
+  const intro = document.createElement("p");
+  intro.className = "bridge-intro";
+  intro.textContent = data.bridgeNote;
+  card.innerHTML = "<h2>不過，你可能會想知道</h2>";
+  card.appendChild(intro);
+  card.insertAdjacentHTML("beforeend", data.bridgeAnswers
+    .map((p) => `${renderPassage(p, terms)}<div class="best-site">出處：${escapeHtml(p.pageTitle || p.anchorUrl)}</div>`)
+    .join(""));
+  resultsSection.prepend(card);
 }
 
 /** 最上方「最相關的回答」：所有網站中分數最高的段落。 */
