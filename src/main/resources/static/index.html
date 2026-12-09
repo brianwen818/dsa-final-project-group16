@@ -26,6 +26,7 @@
           type="text"
           placeholder="輸入任何關鍵字，例如：貓咪、安卡 結局、核心硬幣..."
           autocomplete="off"
+          maxlength="100"
           required
         />
         <button id="search-btn" type="submit">搜尋</button>
@@ -38,6 +39,7 @@
         <button type="button" class="chip" data-q="安卡">安卡</button>
         <button type="button" class="chip" data-q="火野映司">火野映司</button>
         <button type="button" class="chip" data-q="鴻上基金會">鴻上基金會</button>
+        <button type="button" class="chip" data-q="安卡 結局">安卡 結局</button>
       </div>
     </div>
   </header>
@@ -45,6 +47,7 @@
   <main class="container main-content">
     <section id="status-bar" class="status-bar hidden" aria-live="polite"></section>
 
+    <section id="notes-section" class="notes-box hidden" aria-live="polite"></section>
     <section id="expanded-section" class="expanded-box hidden">
       <h2>系統自動擴充的關鍵字</h2>
       <div id="expanded-list" class="expanded-list"></div>

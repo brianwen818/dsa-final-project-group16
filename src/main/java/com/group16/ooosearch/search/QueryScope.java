@@ -126,17 +126,27 @@ public final class QueryScope {
      * 合併空白，最後只保留前 {@link #MAX_QUERY_LENGTH} 個字（不會把 emoji 切成兩半）。null 視為空字串。
      */
     public static String clean(String raw) {
+        String s = cleanWithoutLimit(raw);
+        if (s.codePointCount(0, s.length()) > MAX_QUERY_LENGTH) {
+            s = s.substring(0, s.offsetByCodePoints(0, MAX_QUERY_LENGTH)).strip();
+        }
+        return s;
+    }
+
+    /** 清理後是否超過 {@link #MAX_QUERY_LENGTH} 個字（網站用來提醒使用者，而不是默默截斷）。 */
+    public static boolean isTooLong(String raw) {
+        String s = cleanWithoutLimit(raw);
+        return s.codePointCount(0, s.length()) > MAX_QUERY_LENGTH;
+    }
+
+    private static String cleanWithoutLimit(String raw) {
         if (raw == null) {
             return "";
         }
         String s = Normalizer.normalize(raw, Normalizer.Form.NFKC);
         s = CONTROL.matcher(s).replaceAll(" ");
         s = INVISIBLE.matcher(s).replaceAll("");
-        s = SPACES.matcher(s).replaceAll(" ").strip();
-        if (s.codePointCount(0, s.length()) > MAX_QUERY_LENGTH) {
-            s = s.substring(0, s.offsetByCodePoints(0, MAX_QUERY_LENGTH)).strip();
-        }
-        return s;
+        return SPACES.matcher(s).replaceAll(" ").strip();
     }
 
     /** 以空白切成多個詞（不分大小寫去除重複），最多 {@link #MAX_TERMS} 個。 */

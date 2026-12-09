@@ -115,12 +115,37 @@ body {
   background: #eff6ff;
   color: #1e40af;
   border: 1px solid #bfdbfe;
+  white-space: pre-line; /* 進度訊息分行顯示 */
 }
 .status-bar.error {
   background: #fef2f2;
   color: #991b1b;
   border-color: #fecaca;
 }
+
+.notes-box {
+  margin-bottom: 18px;
+  padding: 10px 16px;
+  border-left: 4px solid var(--title-blue);
+  background: var(--surface);
+  border-radius: 0 10px 10px 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.notes-box .note { margin: 4px 0; }
+.notes-box .note.warn { color: #92400e; }
+.notes-box .note.suggest { color: var(--text); }
+.suggest-chip {
+  margin-left: 6px;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--title-blue);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.result-card.empty { color: var(--muted); }
 
 .expanded-box {
   background: var(--surface);
