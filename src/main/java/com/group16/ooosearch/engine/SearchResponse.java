@@ -20,6 +20,10 @@ public class SearchResponse {
     private final List<SiteResult> results;
     private final List<Keyword> expandedKeywords;
     private final Map<String, List<Passage>> passages;
+    private List<String> notes = List.of();
+    private List<String> suggestions = List.of();
+    private List<String> highlightTerms = List.of();
+    private boolean partial = false;
 
     public SearchResponse(String query, KeywordList keywords, List<SiteResult> results, List<Keyword> expandedKeywords) {
         this(query, keywords, results, expandedKeywords, Map.of());
@@ -62,5 +66,38 @@ public class SearchResponse {
     /** 所有網站的相關段落：根網址 → 段落。 */
     public Map<String, List<Passage>> getAllPassages() {
         return passages;
+    }
+
+    /**
+     * 給使用者看的補充資訊（2026-12-10 新增），由搜尋引擎在建立回應後設定。
+     *
+     * @param notes          查詢怎麼被理解的說明，例如「「塔托巴」視為「TaToBa COMBO」的一部分」
+     * @param suggestions    「你是不是要找」的建議查詢
+     * @param highlightTerms 網頁上要螢光標示的寫法（查詢詞的所有寫法）
+     * @param partial        是否因為超過時間上限而提早結束（結果可能不完整）
+     */
+    public SearchResponse withDetails(List<String> notes, List<String> suggestions, List<String> highlightTerms,
+                                      boolean partial) {
+        this.notes = List.copyOf(notes);
+        this.suggestions = List.copyOf(suggestions);
+        this.highlightTerms = List.copyOf(highlightTerms);
+        this.partial = partial;
+        return this;
+    }
+
+    public List<String> getNotes() {
+        return notes;
+    }
+
+    public List<String> getSuggestions() {
+        return suggestions;
+    }
+
+    public List<String> getHighlightTerms() {
+        return highlightTerms;
+    }
+
+    public boolean isPartial() {
+        return partial;
     }
 }

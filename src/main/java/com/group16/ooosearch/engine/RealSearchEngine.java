@@ -3,6 +3,7 @@ package com.group16.ooosearch.engine;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -78,6 +79,9 @@ public class RealSearchEngine implements SearchEngine {
     private final QueryTranslator translator;
     private Consumer<String> progress = message -> { };
     private List<ExpansionRound> lastRounds = List.of();
+    private Duration timeBudget = null;
+    private long deadline = Long.MAX_VALUE;
+    private boolean timeUp = false;
 
     public RealSearchEngine(PageFetcher fetcher, SearchProvider google, List<SearchProvider> scopedProviders,
                             KeywordList keywords, Path synonymsFile, SemanticKeywordExpander expander) {
@@ -114,6 +118,15 @@ public class RealSearchEngine implements SearchEngine {
         return this;
     }
 
+    /**
+     * 設定一次搜尋的時間上限（網站用；命令列預設不限制）。超過後不再抓新網頁、不再擴充與找圖片，
+     * 直接用已抓到的網頁排名並回傳，回應的 {@link SearchResponse#isPartial()} 為 true。
+     */
+    public RealSearchEngine withTimeBudget(Duration budget) {
+        this.timeBudget = budget;
+        return this;
+    }
+
     /** 最近一次搜尋的擴充紀錄（命令列 Demo 與報告用）。 */
     public List<ExpansionRound> getLastRounds() {
         return lastRounds;
@@ -121,32 +134,45 @@ public class RealSearchEngine implements SearchEngine {
 
     @Override
     public SearchResponse search(String query) {
+        String q = QueryScope.clean(query);
+        if (q.isEmpty()) {
+            return new SearchResponse("", baseKeywords, List.of(), List.of())
+                    .withDetails(List.of("查詢是空的，請輸入關鍵字"), List.of(), List.of(), false);
+        }
         try {
-            return run(query.strip());
+            return run(q);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
     private SearchResponse run(String query) throws IOException {
+        deadline = timeBudget == null ? Long.MAX_VALUE : System.currentTimeMillis() + timeBudget.toMillis();
+        timeUp = false;
         Keyword topic = QueryScope.findTopic(baseKeywords);
         List<String> translations = translate(query);
-        Keyword queryKeyword = QueryScope.queryKeyword(query, translations, synonymsFile, baseKeywords);
+        QueryScope.Analysis analysis = QueryScope.analyze(query, translations, synonymsFile, baseKeywords);
+        Keyword queryKeyword = analysis.combined();
+        List<Keyword> terms = analysis.terms();
         List<Keyword> exclusions = QueryScope.queryExclusions(query, translations, synonymsFile);
-        PassageRanker passageRanker = new PassageRanker(queryKeyword, exclusions, topic);
+        PassageRanker passageRanker = new PassageRanker(queryKeyword, terms, exclusions, topic);
 
         // 1. 候選網址
-        Set<String> urls = new LinkedHashSet<>(finder.find(query, queryKeyword, topic));
+        Set<String> urls = new LinkedHashSet<>(finder.find(query,
+                QueryScope.scopedQueries(analysis, topic, CandidateFinder.MAX_QUERY_VARIANTS)));
         progress.accept("候選網址 " + urls.size() + " 個（查詢寫法：" + queryKeyword.getForms() + "）");
 
         // 2. 建樹排名
         KeywordList keywords = baseKeywords;
-        List<SiteResult> results = rank(urls, keywords, queryKeyword, exclusions);
+        List<SiteResult> results = rank(urls, keywords, queryKeyword, terms, exclusions);
 
         // 3–4. 從段落找擴充詞，再搜尋、重新排名（最多 2 輪）
         List<Keyword> expanded = new ArrayList<>();
         List<ExpansionRound> rounds = new ArrayList<>();
         for (int round = 1; round <= SemanticKeywordExpander.MAX_ITERATIONS; round++) {
+            if (timeIsUp()) {
+                break;
+            }
             List<WebPage> passagePages = passagePages(results, keywords, passageRanker);
             if (passagePages.isEmpty()) {
                 break;
@@ -163,19 +189,19 @@ public class RealSearchEngine implements SearchEngine {
             merged.addAll(newTerms);
             keywords = new KeywordList(merged);
 
-            List<String> terms = new ArrayList<>();
+            List<String> searchTerms = new ArrayList<>();
             for (int i = 0; i < Math.min(NEW_TERMS_PER_ROUND, newTerms.size()); i++) {
-                terms.add(newTerms.get(i).getName());
+                searchTerms.add(newTerms.get(i).getName());
             }
             List<String> newUrls = new ArrayList<>();
-            for (String url : finder.findMore(terms, topic, MORE_RESULTS_PER_PROVIDER)) {
+            for (String url : finder.findMore(searchTerms, topic, MORE_RESULTS_PER_PROVIDER)) {
                 if (urls.add(url)) {
                     newUrls.add(url);
                 }
             }
             rounds.add(new ExpansionRound(round, newTerms, expander.getLastRelevance(), newUrls));
             progress.accept("第 " + round + " 輪擴充：" + names(newTerms) + "，再搜尋找到 " + newUrls.size() + " 個新網址");
-            results = rank(urls, keywords, queryKeyword, exclusions);
+            results = rank(urls, keywords, queryKeyword, terms, exclusions);
         }
         lastRounds = List.copyOf(rounds);
 
@@ -189,7 +215,7 @@ public class RealSearchEngine implements SearchEngine {
                 break;
             }
             List<Passage> top = passageRanker.topPassages(site, keywords, PassageRanker.DEFAULT_TOP, shown);
-            if (rank < IMAGE_SITES) {
+            if (rank < IMAGE_SITES && !timeIsUp()) {
                 List<Passage> withImages = new ArrayList<>();
                 for (Passage passage : top) {
                     withImages.add(imageFinder.addImage(passage, keywords));
@@ -200,7 +226,54 @@ public class RealSearchEngine implements SearchEngine {
             rank++;
         }
         progress.accept("完成：" + results.size() + " 個網站，擴充詞 " + names(expanded));
-        return new SearchResponse(query, keywords, results, expanded, passages);
+        return new SearchResponse(query, keywords, results, expanded, passages)
+                .withDetails(notes(analysis, translations), analysis.suggestions(), highlightTerms(queryKeyword), timeUp);
+    }
+
+    /** 超過時間上限了嗎（第一次超過時記錄下來，回應會標成不完整）。 */
+    private boolean timeIsUp() {
+        if (!timeUp && System.currentTimeMillis() > deadline) {
+            timeUp = true;
+            progress.accept("已達時間上限，改用目前抓到的網頁排名");
+        }
+        return timeUp;
+    }
+
+    /** 查詢怎麼被理解的說明（只說明使用者可能意外的部分：多詞、部分比對、錯字、翻譯、時間上限）。 */
+    private List<String> notes(QueryScope.Analysis analysis, List<String> translations) {
+        List<String> notes = new ArrayList<>();
+        if (analysis.terms().size() > 1) {
+            List<String> words = new ArrayList<>();
+            analysis.terms().forEach(t -> words.add("「" + t.getName() + "」"));
+            notes.add("多詞查詢：同時提到 " + String.join("", words) + " 的網頁與段落排在前面");
+        }
+        for (QueryScope.TermMatch match : analysis.matches()) {
+            String names = String.join("、", match.matchedNames());
+            switch (match.kind()) {
+                case PARTIAL -> notes.add("「" + match.term() + "」視為「" + names + "」的一部分，一併搜尋它的其他寫法");
+                case CORRECTED -> notes.add("「" + match.term() + "」可能是「" + names + "」的錯字，已一併搜尋");
+                default -> { }
+            }
+        }
+        if (!translations.isEmpty()) {
+            notes.add("「" + analysis.combined().getName() + "」翻譯為「" + String.join("、", translations) + "」後搜尋");
+        }
+        if (timeUp) {
+            notes.add("搜尋超過 " + timeBudget.toSeconds() + " 秒的時間上限，先顯示目前抓到的網頁（結果可能不完整）");
+        }
+        return notes;
+    }
+
+    /** 網頁上要螢光標示的寫法：查詢詞的所有寫法（不含只有 1 個英數字的寫法，避免整頁都被標示）。 */
+    private static List<String> highlightTerms(Keyword query) {
+        List<String> terms = new ArrayList<>();
+        for (String form : query.getForms()) {
+            String f = form.strip();
+            if (!f.isEmpty() && !(f.length() == 1 && Character.isLetterOrDigit(f.charAt(0)) && f.charAt(0) < 128)) {
+                terms.add(f);
+            }
+        }
+        return terms;
     }
 
     /**
@@ -223,10 +296,12 @@ public class RealSearchEngine implements SearchEngine {
         }
     }
 
-    private List<SiteResult> rank(Set<String> urls, KeywordList keywords, Keyword queryKeyword, List<Keyword> exclusions) {
+    private List<SiteResult> rank(Set<String> urls, KeywordList keywords, Keyword queryKeyword, List<Keyword> terms,
+                                  List<Keyword> exclusions) {
         progress.accept("爬取與計分 " + urls.size() + " 個網站…");
-        QueryAwarePageScorer scorer = new QueryAwarePageScorer(queryKeyword, exclusions);
-        SiteCrawler crawler = new SiteCrawler(MAX_DEPTH, MAX_PAGES_PER_TREE, MAX_CHILDREN_PER_NODE, fetcher, scorer);
+        QueryAwarePageScorer scorer = new QueryAwarePageScorer(queryKeyword, terms, exclusions);
+        SiteCrawler crawler = new SiteCrawler(MAX_DEPTH, MAX_PAGES_PER_TREE, MAX_CHILDREN_PER_NODE, fetcher, scorer)
+                .stopWhen(this::timeIsUp);
         return new RealSiteRanker(crawler).rank(new ArrayList<>(urls), keywords);
     }
 

@@ -25,7 +25,7 @@ import com.group16.ooosearch.tree.WebNode;
  * 從一個網站（整棵網站樹）挑出最能說明「為什麼和查詢有關」的段落（段落摘要的第 2、3 步）。
  *
  * <pre>
- * P_q(t) = ( α + ln(1 + q(t)) ) × ( 1 + Σ[k ∈ K] w(k) × c(k, t) )      α = 0.1
+ * P_q(t) = ( α + ln(1 + q(t)) × cov(t) ) × ( 1 + Σ[k ∈ K] w(k) × c(k, t) )      α = 0.1
  * </pre>
  *
  * q(t) 是查詢詞在段落 t 的次數（q = 0 的段落不入選），c(k, t) 是 OOO 關鍵字的次數。
@@ -52,7 +52,12 @@ public class PassageRanker {
 
     /** topic：主題關鍵字（假面騎士OOO），用來判斷網頁標題是否提到 OOO。 */
     public PassageRanker(Keyword query, List<Keyword> queryExclusions, Keyword topic) {
-        this.queryCounter = new QueryCounter(query, queryExclusions);
+        this(query, List.of(query), queryExclusions, topic);
+    }
+
+    /** 多詞查詢：terms 是每個詞各自的 Keyword；段落分數乘上涵蓋比例（見 QueryAwarePageScorer）。 */
+    public PassageRanker(Keyword query, List<Keyword> terms, List<Keyword> queryExclusions, Keyword topic) {
+        this.queryCounter = new QueryCounter(query, terms, queryExclusions);
         this.queryExclusions = List.copyOf(queryExclusions);
         this.topic = topic;
     }
@@ -115,7 +120,8 @@ public class PassageRanker {
     private void collectPage(WebPage page, KeywordList keywords, Map<String, Candidate> best) {
         boolean pageAboutOoo = topic != null && QueryScope.mentionsTopic(page.getTitle(), topic);
         for (PassageExtractor.Unit unit : extractor.extract(page)) {
-            int q = queryCounter.count(unit.text(), keywords);
+            QueryCounter.Match match = queryCounter.match(unit.text(), keywords);
+            int q = match.total();
             if (q == 0) {
                 continue;
             }
@@ -130,7 +136,7 @@ public class PassageRanker {
             if (!mentionsOriginal && !pageAboutOoo) {
                 continue;
             }
-            double score = (QueryAwarePageScorer.ALPHA + Math.log(1 + q)) * (1 + ooo);
+            double score = QueryAwarePageScorer.factor(match) * (1 + ooo);
             String key = dedupKey(unit.text());
             Candidate existing = best.get(key);
             if (existing == null || existing.score() < score) {
