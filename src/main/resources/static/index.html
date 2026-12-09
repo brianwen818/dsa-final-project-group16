@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OOO 資料搜尋器 — 假面騎士OOO 搜尋引擎</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="tatoba-bar" aria-hidden="true">
+    <span class="medal-red"></span>
+    <span class="medal-yellow"></span>
+    <span class="medal-green"></span>
+  </div>
+
+  <header class="hero">
+    <div class="container">
+      <h1 class="brand-title">OOO 資料搜尋器</h1>
+      <p class="brand-subtitle">
+        每個網站附上同時提到查詢詞（黃色標示）與《假面騎士OOO》的段落、章節路徑、標籤與圖片
+      </p>
+
+      <form id="search-form" class="search-box" role="search">
+        <input
+          id="query-input"
+          type="text"
+          placeholder="輸入任何關鍵字，例如：貓咪、安卡 結局、核心硬幣..."
+          autocomplete="off"
+          required
+        />
+        <button id="search-btn" type="submit">搜尋</button>
+      </form>
+
+      <div class="quick-queries">
+        <span class="quick-label">試試看：</span>
+        <button type="button" class="chip" data-q="貓咪">貓咪</button>
+        <button type="button" class="chip" data-q="核心硬幣">核心硬幣</button>
+        <button type="button" class="chip" data-q="安卡">安卡</button>
+        <button type="button" class="chip" data-q="火野映司">火野映司</button>
+        <button type="button" class="chip" data-q="鴻上基金會">鴻上基金會</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section id="status-bar" class="status-bar hidden" aria-live="polite"></section>
+
+    <section id="expanded-section" class="expanded-box hidden">
+      <h2>系統自動擴充的關鍵字</h2>
+      <div id="expanded-list" class="expanded-list"></div>
+    </section>
+
+    <section id="results-section" class="results-list"></section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Data Structure Final Project Group 16 — 假面騎士OOO 搜尋引擎
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
