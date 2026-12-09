@@ -21,17 +21,20 @@ public final class SearchApiModels {
             List<String> notes,
             List<String> suggestions,
             List<String> highlightTerms,
-            boolean partial
+            boolean partial,
+            List<PassageDto> bestAnswers,
+            String failure
     ) {
         public SearchResponseDto(String query, long elapsedMs, boolean fromCache,
                                  List<ExpandedKeywordDto> expandedKeywords, List<SiteResultDto> results) {
-            this(query, elapsedMs, fromCache, expandedKeywords, results, List.of(), List.of(), List.of(), false);
+            this(query, elapsedMs, fromCache, expandedKeywords, results, List.of(), List.of(), List.of(), false,
+                    List.of(), null);
         }
 
         /** 同一份結果，標成來自快取。 */
         public SearchResponseDto fromCacheCopy() {
             return new SearchResponseDto(query, 0L, true, expandedKeywords, results, notes, suggestions,
-                    highlightTerms, partial);
+                    highlightTerms, partial, bestAnswers, failure);
         }
     }
 

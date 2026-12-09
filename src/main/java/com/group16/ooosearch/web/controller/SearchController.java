@@ -50,6 +50,8 @@ public class SearchController {
                 return ResponseEntity.ok(outcome.result());
             }
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(outcome.pending());
+        } catch (SearchService.TooLongException e) {
+            return ResponseEntity.badRequest().body(new ErrorDto("TOO_LONG", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(new ErrorDto("INVALID_QUERY",
                     e.getMessage() + "（例如：貓咪、核心硬幣、安卡 結局）"));

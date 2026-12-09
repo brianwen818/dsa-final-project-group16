@@ -25,6 +25,7 @@ import com.group16.ooosearch.search.CandidateFinder;
 import com.group16.ooosearch.search.DuckDuckGoProvider;
 import com.group16.ooosearch.search.MediaWikiProvider;
 import com.group16.ooosearch.search.QueryScope;
+import com.group16.ooosearch.search.QuestionParser;
 import com.group16.ooosearch.search.QueryTranslator;
 import com.group16.ooosearch.search.WikidataTranslator;
 import com.group16.ooosearch.search.SearchProvider;
@@ -137,7 +138,7 @@ public class RealSearchEngine implements SearchEngine {
         String q = QueryScope.clean(query);
         if (q.isEmpty()) {
             return new SearchResponse("", baseKeywords, List.of(), List.of())
-                    .withDetails(List.of("查詢是空的，請輸入關鍵字"), List.of(), List.of(), false);
+                    .withDetails(List.of("查詢是空的，請輸入關鍵字"), List.of(), List.of(), false).withFailure("EMPTY");
         }
         try {
             return run(q);
@@ -146,9 +147,35 @@ public class RealSearchEngine implements SearchEngine {
         }
     }
 
-    private SearchResponse run(String query) throws IOException {
+    private SearchResponse run(String original) throws IOException {
         deadline = timeBudget == null ? Long.MAX_VALUE : System.currentTimeMillis() + timeBudget.toMillis();
         timeUp = false;
+
+        // 0. 只支援中文與英文；其他語言、純符號直接回覆回答不出來（不連網）
+        QueryScope.Language language = QueryScope.language(original, synonymsFile, baseKeywords);
+        if (language != QueryScope.Language.SUPPORTED) {
+            String failure = language == QueryScope.Language.OTHER ? "UNSUPPORTED_LANGUAGE" : "NO_LETTERS";
+            String note = language == QueryScope.Language.OTHER
+                    ? "目前只支援中文與英文（OOO 的日文角色名例外，例如「アンク」）"
+                    : "查詢裡沒有文字，只有符號、表情符號或數字";
+            progress.accept(note);
+            return new SearchResponse(original, baseKeywords, List.of(), List.of())
+                    .withDetails(List.of(note), List.of(), List.of(), false).withFailure(failure);
+        }
+
+        // 問句先拆成關鍵詞（「安卡最後怎麼了？」→「安卡 最後」）
+        String query = original;
+        String questionNote = null;
+        if (QuestionParser.looksLikeQuestion(original)) {
+            List<String> keyTerms = QuestionParser.keyTerms(original,
+                    QueryScope.knownForms(synonymsFile, baseKeywords));
+            query = QueryScope.clean(String.join(" ", keyTerms));
+            if (!query.equals(original)) {
+                questionNote = "問句理解為關鍵詞：「" + query + "」";
+                progress.accept(questionNote);
+            }
+        }
+
         Keyword topic = QueryScope.findTopic(baseKeywords);
         List<String> translations = translate(query);
         QueryScope.Analysis analysis = QueryScope.analyze(query, translations, synonymsFile, baseKeywords);
@@ -180,6 +207,7 @@ public class RealSearchEngine implements SearchEngine {
             KeywordList input = new KeywordList(keywords.toList());
             input.add(queryKeyword); // 查詢詞也算已知詞：不會被擴充，也能當共現圖的起點
             expander.expand(passagePages, input, crawledPages(results)); // DF 以所有爬到的網頁計算
+            progress.accept("第 " + round + " 輪候選詞：" + expander.getLastCandidates());
             List<Keyword> newTerms = new ArrayList<>(expander.getLastExpandedKeywords());
             if (newTerms.isEmpty()) {
                 break;
@@ -226,8 +254,17 @@ public class RealSearchEngine implements SearchEngine {
             rank++;
         }
         progress.accept("完成：" + results.size() + " 個網站，擴充詞 " + names(expanded));
-        return new SearchResponse(query, keywords, results, expanded, passages)
-                .withDetails(notes(analysis, translations), analysis.suggestions(), highlightTerms(queryKeyword), timeUp);
+        List<String> notes = new ArrayList<>();
+        if (questionNote != null) {
+            notes.add(questionNote);
+        }
+        notes.addAll(notes(analysis, translations));
+        SearchResponse response = new SearchResponse(original, keywords, results, expanded, passages)
+                .withDetails(notes, analysis.suggestions(), highlightTerms(queryKeyword), timeUp);
+        if (response.getBestPassages(1).isEmpty()) {
+            response.withFailure(analysis.suggestions().isEmpty() ? "NO_RESULTS" : "TYPO");
+        }
+        return response;
     }
 
     /** 超過時間上限了嗎（第一次超過時記錄下來，回應會標成不完整）。 */

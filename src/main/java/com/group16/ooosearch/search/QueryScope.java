@@ -309,6 +309,55 @@ public final class QueryScope {
         return new ArrayList<>(result);
     }
 
+    /** 查詢使用的文字。 */
+    public enum Language {
+        /** 中文或英文（含數字、標點），以及關鍵字表／同義詞表中的任何寫法（例如日文「アンク」） */
+        SUPPORTED,
+        /** 含有中英文以外的文字（日文假名、韓文、俄文…），而且不是已知寫法 */
+        OTHER,
+        /** 沒有任何文字，只有符號、emoji 或數字 */
+        NO_LETTERS
+    }
+
+    /**
+     * 判斷查詢的文字（2026-12-10 新增）。網站只支援中文與英文；其他語言與純符號直接回覆「回答不出來」，不送去搜尋。
+     * 先把句中出現的已知寫法（長的優先）挖掉，再檢查剩下的字母：漢字與拉丁字母可以，其他文字系統就是 OTHER。
+     */
+    public static Language language(String query, Path synonymsFile, KeywordList keywords) throws IOException {
+        String text = fold(query);
+        boolean hasKnown = false;
+        List<String> forms = new ArrayList<>(knownForms(synonymsFile, keywords));
+        forms.sort(java.util.Comparator.comparingInt(String::length).reversed());
+        for (String form : forms) {
+            String f = fold(form);
+            if (f.codePointCount(0, f.length()) >= 2 && text.contains(f)) {
+                text = text.replace(f, " ");
+                hasKnown = true;
+            }
+        }
+        boolean hasLetters = hasKnown;
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            i += Character.charCount(cp);
+            if (!Character.isLetter(cp)) {
+                continue;
+            }
+            hasLetters = true;
+            Character.UnicodeScript script = Character.UnicodeScript.of(cp);
+            if (script != Character.UnicodeScript.HAN && script != Character.UnicodeScript.LATIN) {
+                return Language.OTHER;
+            }
+        }
+        return hasLetters ? Language.SUPPORTED : Language.NO_LETTERS;
+    }
+
+    /** 關鍵字表（權重 &gt; 0）與同義詞表中的所有寫法（問句拆詞與語言判斷用）。 */
+    public static Set<String> knownForms(Path synonymsFile, KeywordList keywords) throws IOException {
+        Set<String> forms = new LinkedHashSet<>();
+        groups(synonymsFile, keywords).values().forEach(forms::addAll);
+        return forms;
+    }
+
     /** 比對用：全形轉半形、轉小寫。 */
     private static String fold(String s) {
         return Normalizer.normalize(s, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).strip();

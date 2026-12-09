@@ -9,14 +9,15 @@
 ## 要建立的檔案
 
 - [x] `OooSearchApplication.java`：Spring Boot 進入點（Stage 0 已建立最小版本）
-- [ ] `controller/SearchController.java`：處理搜尋請求
-- [ ] `service/SearchService.java`：呼叫 `SearchEngine`（開發前端時先用 `FakeSearchEngine`，上線時換成 `RealSearchEngine.createDefault()`；一次搜尋要數分鐘，Demo 查詢請先跑 `cli/SearchMain` 把網頁存進快取）
+- [x] `controller/SearchController.java`：處理搜尋請求
+- [x] `service/SearchService.java`：呼叫 `SearchEngine`（開發前端時先用 `FakeSearchEngine`，上線時換成 `RealSearchEngine.createDefault()`；一次搜尋要數分鐘，Demo 查詢請先跑 `cli/SearchMain` 把網頁存進快取）
 
 ## 其他工作
 
-- [ ] 前端頁面（見 `src/main/resources/static/TODO.md`）
-- [ ] 部署到 Render 免費方案，或本機加 Cloudflare Tunnel
+- [x] 前端頁面（見 `src/main/resources/static/TODO.md`）
+- [x] 任意輸入強化（2026-12-10）：排隊（單一工作執行緒）、相同查詢合併、LRU 快取、搜尋中回傳進度（HTTP 202）、排隊滿回 503、錯誤訊息不外洩內部細節
+- [ ] 部署到 Render 免費方案，或本機加 Cloudflare Tunnel（需要組員決定與建立帳號）
 
 ## Stage 完成後
 
-- [ ] 在 `notes/stage-reports/` 撰寫 `stage5-report.md`（複製 `TEMPLATE.md`）
+- [x] 在 `notes/stage-reports/` 撰寫 `stage5-report.md`（複製 `TEMPLATE.md`）

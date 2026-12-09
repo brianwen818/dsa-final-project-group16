@@ -53,7 +53,8 @@ class QueryAnalysisTest {
         Analysis a = analyze("安卡 結局");
         assertEquals(2, a.terms().size());
         assertTrue(a.terms().get(0).getForms().contains("Ankh")); // 安卡 → 安酷 的所有寫法
-        assertEquals(List.of("結局"), a.terms().get(1).getForms());
+        assertEquals("結局", a.terms().get(1).getName());
+        assertTrue(a.terms().get(1).getForms().contains("最後")); // 同義詞表：問句常說「最後」
         assertEquals(MatchKind.EXACT, a.matches().get(0).kind());
         assertEquals("安卡 結局", a.combined().getName());
         assertTrue(a.combined().getForms().containsAll(List.of("安酷", "結局")));
@@ -64,7 +65,7 @@ class QueryAnalysisTest {
         Keyword topic = QueryScope.findTopic(keywords);
         List<String> scoped = QueryScope.scopedQueries(analyze("安卡 結局"), topic, 2);
         assertEquals("安卡 結局 假面騎士OOO", scoped.get(0));
-        assertTrue(scoped.get(1).endsWith("結局 假面騎士OOO"));
+        assertTrue(scoped.get(1).startsWith("安酷 "), scoped.toString()); // 每個詞換成第一個其他寫法，整句一起搜
     }
 
     @Test

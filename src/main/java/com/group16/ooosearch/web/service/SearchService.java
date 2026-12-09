@@ -43,12 +43,21 @@ public class SearchService {
     public static final int MAX_WAITING = 8;
     public static final int CACHE_SIZE = 100;
     private static final int PROGRESS_LINES = 6;
+    /** 網頁最上方「最相關的回答」顯示幾段。 */
+    private static final int BEST_ANSWERS = 3;
     private static final Logger log = LoggerFactory.getLogger(SearchService.class);
 
     /** 搜尋結果或「還在處理」的其中一個。 */
     public record Outcome(SearchResponseDto result, PendingDto pending) {
         public boolean isDone() {
             return result != null;
+        }
+    }
+
+    /** 查詢太長（網頁會放出對應的必殺技）。 */
+    public static class TooLongException extends IllegalArgumentException {
+        public TooLongException(String message) {
+            super(message);
         }
     }
 
@@ -135,7 +144,7 @@ public class SearchService {
      */
     public Outcome searchOrWait(String rawQuery, Duration wait) {
         if (QueryScope.isTooLong(rawQuery)) {
-            throw new IllegalArgumentException("查詢太長了，請縮短到 " + QueryScope.MAX_QUERY_LENGTH + " 個字以內");
+            throw new TooLongException("查詢太長了，請縮短到 " + QueryScope.MAX_QUERY_LENGTH + " 個字以內");
         }
         String query = QueryScope.clean(rawQuery);
         if (query.isEmpty()) {
@@ -230,8 +239,13 @@ public class SearchService {
             }
         }
 
+        List<PassageDto> best = new ArrayList<>();
+        for (Passage p : response.getBestPassages(BEST_ANSWERS)) {
+            best.add(toDto(p));
+        }
         return new SearchResponseDto(query, elapsedMs, false, expandedDtos, siteDtos,
-                response.getNotes(), response.getSuggestions(), response.getHighlightTerms(), response.isPartial());
+                response.getNotes(), response.getSuggestions(), response.getHighlightTerms(), response.isPartial(),
+                best, response.getFailure());
     }
 
     private SiteResultDto mapSiteResult(int rank, SiteResult site, SearchResponse response) {
@@ -256,19 +270,7 @@ public class SearchService {
         List<PassageDto> passageDtos = new ArrayList<>();
         if (rawPassages != null) {
             for (Passage p : rawPassages) {
-                String imageUrl = p.hasImage() ? p.imageUrl() : safeString(p.sectionImageUrl());
-                passageDtos.add(new PassageDto(
-                        safeString(p.text()),
-                        safeString(p.headingText()),
-                        safeString(p.anchorUrl()),
-                        safeString(p.pageTitle()),
-                        roundTwoDecimals(p.score()),
-                        p.queryCount(),
-                        p.tags(),
-                        imageUrl,
-                        safeString(p.imageSource()),
-                        safeString(p.imageSourceUrl())
-                ));
+                passageDtos.add(toDto(p));
             }
         }
 
@@ -282,6 +284,21 @@ public class SearchService {
                 passageDtos,
                 treeDto
         );
+    }
+
+    private PassageDto toDto(Passage p) {
+        String imageUrl = p.hasImage() ? p.imageUrl() : safeString(p.sectionImageUrl());
+        return new PassageDto(
+                safeString(p.text()),
+                safeString(p.headingText()),
+                safeString(p.anchorUrl()),
+                safeString(p.pageTitle()),
+                roundTwoDecimals(p.score()),
+                p.queryCount(),
+                p.tags(),
+                imageUrl,
+                safeString(p.imageSource()),
+                safeString(p.imageSourceUrl()));
     }
 
     private TreeNodeDto mapTreeNode(WebNode node, Map<String, Integer> siteTotals) {

@@ -656,7 +656,7 @@ notes/homeworks/
 
 ### 需要安裝
 
-- **JDK 25 以上**（專案以 Java 25 編譯）
+- **JDK 21 以上**（`pom.xml` 設定 `java.version` 為 21）
 - **不需要安裝 Maven**：專案內附 Maven Wrapper（`mvnw`、`mvnw.cmd`），第一次執行時會自動下載 Maven 與所有套件，需要網路
 - Google Chrome（只有執行 `GoogleResultCollector` 時才需要）
 
@@ -670,12 +670,15 @@ notes/homeworks/
 | 執行 Stage 1 Demo | `.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.group16.ooosearch.cli.Stage1Main"` | `./mvnw compile exec:java -Dexec.mainClass=com.group16.ooosearch.cli.Stage1Main` |
 | 完整搜尋（排名、擴充、段落與圖片） | `.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.group16.ooosearch.cli.SearchMain" "-Dexec.args=貓咪"` | `./mvnw compile exec:java -Dexec.mainClass=com.group16.ooosearch.cli.SearchMain -Dexec.args="貓咪"` |
 | 重新產生關鍵字表（修改 `concepts.txt` 後） | `.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.group16.ooosearch.cli.KeywordSeedAnalyzer"` | `./mvnw compile exec:java -Dexec.mainClass=com.group16.ooosearch.cli.KeywordSeedAnalyzer` |
+| Demo 前預熱（依序搜尋 `data/demo-queries.txt`，網頁存進快取） | `.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.group16.ooosearch.cli.WarmUpMain"` | `./mvnw compile exec:java -Dexec.mainClass=com.group16.ooosearch.cli.WarmUpMain` |
+| 產生 NDCG 盲評表／計算 NDCG@10（Proposal 2.6） | `... "-Dexec.mainClass=com.group16.ooosearch.cli.NdcgEvaluator" "-Dexec.args=sheet"`（填完分數後改 `score`） | `... -Dexec.mainClass=com.group16.ooosearch.cli.NdcgEvaluator -Dexec.args=sheet` |
+| 重新產生背景詞頻表 `data/background-terms.tsv`（擴充詞專屬程度用） | `... "-Dexec.mainClass=com.group16.ooosearch.cli.BackgroundTermsBuilder"` | `... -Dexec.mainClass=com.group16.ooosearch.cli.BackgroundTermsBuilder` |
 | 啟動網站，開啟 http://localhost:8080 | `.\mvnw.cmd spring-boot:run` | `./mvnw spring-boot:run` |
 | 打包成 jar（輸出到 `target/`） | `.\mvnw.cmd package` | `./mvnw package` |
 
 - 執行其他 Stage 的 Demo 時，把 `Stage1Main` 換成 `Stage2Main` 等即可。
 - `exec:java` 不會自動編譯，所以前面要加 `compile`。
-- 網站目前還沒有頁面，開啟後顯示 404 是正常的（Stage 5 才會加上）。按 `Ctrl+C` 停止。
+- 網站按 `Ctrl+C` 停止。第一次搜尋新詞約需 1～3 分鐘，網頁會顯示排隊位置與進度；超過 150 秒（`application.properties` 的 `ooo.search.time-budget-seconds`）就先顯示已抓到的結果並標示「結果可能不完整」。同一時間只跑一個搜尋，其他人排隊（最多 8 個），同一個查詢只會跑一次。
 - **中文變成亂碼**：在 cmd 先執行 `chcp 65001` 切換成 UTF-8。
 
 ### 預期輸出

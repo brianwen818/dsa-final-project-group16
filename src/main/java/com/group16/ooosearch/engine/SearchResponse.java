@@ -24,6 +24,7 @@ public class SearchResponse {
     private List<String> suggestions = List.of();
     private List<String> highlightTerms = List.of();
     private boolean partial = false;
+    private String failure = null;
 
     public SearchResponse(String query, KeywordList keywords, List<SiteResult> results, List<Keyword> expandedKeywords) {
         this(query, keywords, results, expandedKeywords, Map.of());
@@ -99,5 +100,27 @@ public class SearchResponse {
 
     public boolean isPartial() {
         return partial;
+    }
+
+    /**
+     * 回答不出來的原因（網站會依原因放出不同的必殺技動畫）；有正常結果時為 null。
+     * UNSUPPORTED_LANGUAGE：中英文以外的語言；NO_LETTERS：只有符號、emoji 或數字；
+     * TYPO：找不到結果但有「你是不是要找」；NO_RESULTS：找不到同時和查詢與 OOO 相關的段落；EMPTY：查詢是空的。
+     */
+    public String getFailure() {
+        return failure;
+    }
+
+    public SearchResponse withFailure(String failure) {
+        this.failure = failure;
+        return this;
+    }
+
+    /** 所有網站中分數最高的 n 個段落（網頁上「最相關的回答」），由高到低。 */
+    public List<Passage> getBestPassages(int n) {
+        List<Passage> all = new java.util.ArrayList<>();
+        passages.values().forEach(all::addAll);
+        all.sort(java.util.Comparator.comparingDouble(Passage::score).reversed());
+        return all.subList(0, Math.min(n, all.size()));
     }
 }

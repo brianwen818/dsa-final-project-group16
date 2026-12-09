@@ -50,6 +50,10 @@ async function runSearch(rawQuery) {
       }
       if (!res.ok) {
         showStatus((data && data.message) || `搜尋失敗（HTTP ${res.status}），請稍後再試。`, true);
+        const code = data && data.error;
+        if (code === "TOO_LONG") finisher("TOO_LONG", query, []);
+        else if (code === "BUSY") finisher("BUSY", query, []);
+        else if (res.status >= 500) finisher("ERROR", query, []);
         return;
       }
 
@@ -60,14 +64,38 @@ async function runSearch(rawQuery) {
       renderNotes(data);
       renderExpandedKeywords(data.expandedKeywords || []);
       renderResults(data.results || [], data);
+      if (data.failure && data.failure !== "EMPTY") {
+        finisher(data.failure, data.query, data.suggestions || []);
+      }
       return;
     }
     showStatus("搜尋時間太長，請稍後再試一次（已抓到的網頁會保留，下次比較快）。", true);
+    finisher("ERROR", query, []);
   } catch (err) {
-    if (token === currentSearch) showStatus("無法連線至伺服器，請確認網站是否正在執行。", true);
+    if (token === currentSearch) {
+      showStatus("無法連線至伺服器，請確認網站是否正在執行。", true);
+      finisher("ERROR", query, []);
+    }
   } finally {
     if (token === currentSearch) searchBtn.disabled = false;
   }
+}
+
+/** 回答不出來：放出必殺技（finisher.js）。 */
+function finisher(type, query, suggestions) {
+  if (typeof Finisher === "undefined") return;
+  Finisher.play(type, {
+    query,
+    suggestions,
+    onSuggest: (s) => {
+      queryInput.value = s;
+      runSearch(s);
+    },
+    onRetry: () => {
+      queryInput.focus();
+      queryInput.select();
+    },
+  });
 }
 
 /** 伺服器偶爾回傳非 JSON（例如代理伺服器的錯誤頁），不能讓 res.json() 直接丟例外。 */
@@ -164,6 +192,8 @@ function renderResults(results, data) {
     if (!results.length) return;
   }
 
+  renderBestAnswers(data);
+
   results.forEach((site) => {
     const card = document.createElement("article");
     card.className = "result-card";
@@ -212,6 +242,19 @@ function renderResults(results, data) {
 
     resultsSection.appendChild(card);
   });
+}
+
+/** 最上方「最相關的回答」：所有網站中分數最高的段落。 */
+function renderBestAnswers(data) {
+  const best = data.bestAnswers || [];
+  if (!best.length) return;
+  const card = document.createElement("article");
+  card.className = "result-card best-answer";
+  const terms = buildHighlightTerms(data.query, data.highlightTerms || [], []);
+  card.innerHTML = `<h2>最相關的回答</h2>${best
+    .map((p) => `${renderPassage(p, terms)}<div class="best-site">出處：${escapeHtml(p.pageTitle || p.anchorUrl)}</div>`)
+    .join("")}`;
+  resultsSection.appendChild(card);
 }
 
 function renderPassage(p, highlightTerms) {
