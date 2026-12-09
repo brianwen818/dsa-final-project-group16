@@ -57,6 +57,36 @@ const Finisher = (() => {
     },
   };
 
+  // 本機素材（finisher-media/media.json，不進 git）：有設定就優先播放使用者自己的影片片段或梗圖
+  const MEDIA_FILE = /^[^/\\]+\.(mp4|webm|gif|png|jpe?g|webp)$/i;
+  let media = {};
+  fetch("/finisher-media/media.json")
+    .then((res) => (res.ok ? res.json() : {}))
+    .then((json) => {
+      media = json && typeof json === "object" ? json : {};
+    })
+    .catch(() => {});
+
+  function mediaFor(type) {
+    const file = media[type] || media.default;
+    return typeof file === "string" && MEDIA_FILE.test(file) ? `/finisher-media/${encodeURIComponent(file)}` : null;
+  }
+
+  function mediaElement(src) {
+    const isVideo = /\.(mp4|webm)$/i.test(src);
+    const el = document.createElement(isVideo ? "video" : "img");
+    el.className = "finisher-media";
+    el.src = src;
+    if (isVideo) {
+      el.muted = true;
+      el.autoplay = true;
+      el.playsInline = true;
+    } else {
+      el.alt = "";
+    }
+    return el;
+  }
+
   const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function riderSvg(core) {
@@ -100,6 +130,12 @@ const Finisher = (() => {
   }
 
   let open = null;
+
+  function finish(overlay) {
+    if (open !== overlay || overlay.classList.contains("done")) return;
+    overlay.classList.add("done");
+    overlay.querySelector(".dismiss").focus();
+  }
 
   function close() {
     if (!open) return;
@@ -165,15 +201,24 @@ const Finisher = (() => {
       if (e.target === overlay && overlay.classList.contains("done")) close();
     });
 
+    const src = mediaFor(type);
+    let duration = reduceMotion() ? 0 : 2300;
+    if (src) {
+      // 使用者自己的素材：取代原創角色的動作；影片播完（最多 8 秒）或圖片顯示 2.5 秒後出現說明卡
+      const stage = overlay.querySelector(".stage");
+      stage.innerHTML = "";
+      const el = mediaElement(src);
+      stage.appendChild(el);
+      overlay.classList.add("with-media");
+      duration = /\.(mp4|webm)$/i.test(src) ? 8000 : 2500;
+      el.addEventListener("ended", () => finish(overlay));
+      el.addEventListener("error", () => finish(overlay)); // 檔案不存在就直接顯示說明卡
+    }
+
     document.body.appendChild(overlay);
     document.addEventListener("keydown", onKey);
     open = overlay;
-    const duration = reduceMotion() ? 0 : 2300;
-    setTimeout(() => {
-      if (open !== overlay) return;
-      overlay.classList.add("done");
-      overlay.querySelector(".dismiss").focus();
-    }, duration);
+    setTimeout(() => finish(overlay), duration);
   }
 
   return { play, close, MOVES };

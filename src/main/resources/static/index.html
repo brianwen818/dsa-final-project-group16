@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e3a8a" />
   <title>OOO 資料搜尋器 — 假面騎士OOO 搜尋引擎</title>
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/finisher.css" />
 </head>
 <body>
+  <a class="skip-link" href="#results-section">跳到搜尋結果</a>
   <div class="tatoba-bar" aria-hidden="true">
     <span class="medal-red"></span>
     <span class="medal-yellow"></span>
@@ -15,46 +17,63 @@
   </div>
 
   <header class="hero">
-    <div class="container">
-      <h1 class="brand-title">OOO 資料搜尋器</h1>
-      <p class="brand-subtitle">
-        每個網站附上同時提到查詢詞（黃色標示）與《假面騎士OOO》的段落、章節路徑、標籤與圖片
-      </p>
+    <div class="container hero-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="16" cy="24" r="9" fill="#dc2626" />
+          <circle cx="24" cy="24" r="9" fill="#eab308" opacity="0.9" />
+          <circle cx="32" cy="24" r="9" fill="#16a34a" opacity="0.85" />
+        </svg>
+        <div>
+          <h1 class="brand-title">OOO 資料搜尋器</h1>
+          <p class="brand-subtitle">輸入任何詞或問題，找出和《假面騎士OOO》最相關的段落，並說明為什麼相關</p>
+        </div>
+      </div>
 
-      <form id="search-form" class="search-box" role="search">
-        <input
-          id="query-input"
-          type="text"
-          placeholder="輸入任何關鍵字，例如：貓咪、安卡 結局、核心硬幣..."
-          autocomplete="off"
-          maxlength="100"
-          required
-        />
-        <button id="search-btn" type="submit">搜尋</button>
+      <form id="search-form" class="search-box" role="search" aria-label="搜尋假面騎士OOO 資料">
+        <label for="query-input" class="search-label">關鍵字或問題（中文、英文）</label>
+        <div class="search-row">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <input
+            id="query-input"
+            type="search"
+            list="keyword-options"
+            placeholder="例如：貓咪、安卡 結局、安卡最後怎麼了？"
+            autocomplete="off"
+            enterkeyhint="search"
+            maxlength="100"
+            aria-describedby="search-help"
+            required
+          />
+          <button id="search-btn" type="submit">搜尋</button>
+        </div>
+        <datalist id="keyword-options"></datalist>
+        <p id="search-help" class="search-help">支援多個詞、問句與錯字建議；第一次搜尋新詞約需 1～3 分鐘。</p>
       </form>
 
-      <div class="quick-queries">
-        <span class="quick-label">試試看：</span>
+      <div class="quick-queries" aria-label="試試看">
+        <span class="quick-label">試試看</span>
         <button type="button" class="chip" data-q="貓咪">貓咪</button>
         <button type="button" class="chip" data-q="核心硬幣">核心硬幣</button>
-        <button type="button" class="chip" data-q="安卡">安卡</button>
+        <button type="button" class="chip" data-q="安卡最後怎麼了？">安卡最後怎麼了？</button>
+        <button type="button" class="chip" data-q="Who is Ankh?">Who is Ankh?</button>
         <button type="button" class="chip" data-q="火野映司">火野映司</button>
         <button type="button" class="chip" data-q="鴻上基金會">鴻上基金會</button>
-        <button type="button" class="chip" data-q="安卡 結局">安卡 結局</button>
       </div>
     </div>
   </header>
 
   <main class="container main-content">
-    <section id="status-bar" class="status-bar hidden" aria-live="polite"></section>
-
-    <section id="notes-section" class="notes-box hidden" aria-live="polite"></section>
-    <section id="expanded-section" class="expanded-box hidden">
-      <h2>系統自動擴充的關鍵字</h2>
+    <section id="status-bar" class="status-bar hidden" role="status" aria-live="polite"></section>
+    <section id="notes-section" class="notes-box hidden" aria-live="polite" aria-label="查詢說明"></section>
+    <section id="expanded-section" class="expanded-box hidden" aria-labelledby="expanded-title">
+      <h2 id="expanded-title">系統自動擴充的關鍵字</h2>
       <div id="expanded-list" class="expanded-list"></div>
     </section>
-
-    <section id="results-section" class="results-list"></section>
+    <section id="results-section" class="results-list" aria-label="搜尋結果" tabindex="-1"></section>
   </main>
 
   <footer class="footer">
@@ -62,7 +81,6 @@
       Data Structure Final Project Group 16 — 假面騎士OOO 搜尋引擎
     </div>
   </footer>
-
   <script src="/finisher.js"></script>
   <script src="/app.js"></script>
 </body>

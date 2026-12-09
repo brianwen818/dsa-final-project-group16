@@ -207,6 +207,35 @@ public class SearchService {
         }
     }
 
+    private volatile List<String> keywordOptions;
+
+    /**
+     * 搜尋框的輸入建議：關鍵字表（權重 &gt; 0）的名稱與同義詞表每行的第一個寫法（只讀一次）。
+     * 讀檔失敗時回傳空清單，不影響搜尋。
+     */
+    public List<String> keywordOptions() {
+        if (keywordOptions == null) {
+            List<String> options = new ArrayList<>();
+            try {
+                for (Keyword k : com.group16.ooosearch.model.KeywordList.fromFile(RealSearchEngine.KEYWORDS_FILE)) {
+                    if (k.getWeight() > 0) {
+                        options.add(k.getName());
+                    }
+                }
+                for (String line : java.nio.file.Files.readAllLines(RealSearchEngine.QUERY_SYNONYMS_FILE)) {
+                    String t = line.strip();
+                    if (!t.isEmpty() && !t.startsWith("#")) {
+                        options.add(t.split("[|,，]")[0].strip());
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                log.warn("無法載入搜尋建議：{}", e.getMessage());
+            }
+            keywordOptions = List.copyOf(new LinkedHashSet<>(options));
+        }
+        return keywordOptions;
+    }
+
     /** 排隊中加上搜尋中的查詢數（health 檢查用）。 */
     public int activeJobs() {
         return jobs.size();

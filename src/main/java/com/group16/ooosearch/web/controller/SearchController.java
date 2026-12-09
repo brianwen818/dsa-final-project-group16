@@ -42,6 +42,12 @@ public class SearchController {
         return Map.of("status", "ok", "service", "OOO 資料搜尋器", "activeSearches", searchService.activeJobs());
     }
 
+    /** 搜尋框的輸入建議（關鍵字與常用詞）。 */
+    @GetMapping("/keywords")
+    public java.util.List<String> keywords() {
+        return searchService.keywordOptions();
+    }
+
     @GetMapping("/search")
     public ResponseEntity<?> search(@RequestParam(name = "q", required = false) String query) {
         try {

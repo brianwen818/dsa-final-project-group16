@@ -235,6 +235,17 @@
 .zzz span { font-size: 0.7em; margin-left: 4px; }
 @keyframes float { from { transform: translateY(20px); opacity: 0; } 50% { opacity: 1; } to { transform: translateY(-30px); opacity: 0; } }
 
+/* ---------- 使用者自己的素材（finisher-media/） ---------- */
+.finisher-overlay.with-media .stage { display: flex; align-items: center; justify-content: center; animation: none; }
+.finisher-media {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  box-shadow: 0 0 0 4px rgba(248, 250, 252, 0.15), 0 20px 60px rgba(0, 0, 0, 0.6);
+  animation: media-hit 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes media-hit { from { transform: scale(0.3) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
 /* ---------- 說明卡 ---------- */
 .finisher-card {
   width: min(520px, 92vw);

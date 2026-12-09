@@ -11,6 +11,29 @@ const POLL_INTERVAL_MS = 2000;
 const MAX_POLLS = 150; // 最多等 5 分鐘
 let currentSearch = 0; // 每次新搜尋 +1；舊搜尋的回應到達時直接忽略
 
+// 搜尋框的輸入建議（關鍵字表與同義詞表）
+fetch("/api/keywords")
+  .then((res) => (res.ok ? res.json() : []))
+  .then((words) => {
+    const list = document.getElementById("keyword-options");
+    (words || []).slice(0, 200).forEach((w) => {
+      const option = document.createElement("option");
+      option.value = w;
+      list.appendChild(option);
+    });
+  })
+  .catch(() => {});
+
+function showSkeleton() {
+  resultsSection.setAttribute("aria-busy", "true");
+  resultsSection.innerHTML = `<div class="skeleton" aria-hidden="true">
+    <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>`;
+}
+
+function doneLoading() {
+  resultsSection.removeAttribute("aria-busy");
+}
+
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   runSearch(queryInput.value);
@@ -35,6 +58,7 @@ async function runSearch(rawQuery) {
   notesSection.classList.add("hidden");
   expandedSection.classList.add("hidden");
   showStatus(`正在搜尋「${query}」…`, false);
+  showSkeleton();
 
   try {
     for (let poll = 0; poll < MAX_POLLS; poll++) {
@@ -61,6 +85,7 @@ async function runSearch(rawQuery) {
       const scored = data.results.filter((r) => r.scorable && r.totalScore > 0).length;
       showStatus(`搜尋「${data.query}」：${scored} 個網站和 OOO 相關，共檢查 ${data.results.length} 個網站 ${cacheHint}`,
         false);
+      doneLoading();
       renderNotes(data);
       renderExpandedKeywords(data.expandedKeywords || []);
       renderResults(data.results || [], data);
@@ -77,7 +102,12 @@ async function runSearch(rawQuery) {
       finisher("ERROR", query, []);
     }
   } finally {
-    if (token === currentSearch) searchBtn.disabled = false;
+    if (token === currentSearch) {
+      searchBtn.disabled = false;
+      doneLoading();
+      const skeleton = resultsSection.querySelector(".skeleton");
+      if (skeleton) skeleton.remove();
+    }
   }
 }
 
