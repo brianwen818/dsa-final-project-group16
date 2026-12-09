@@ -129,4 +129,13 @@ class SearchServiceRobustnessTest {
                 .andExpect(jsonPath("$.progress").isArray());
         engine.gate.countDown();
     }
+
+    @Test
+    void hiddenQueriesAreNeverEchoedBack() {
+        SearchEngine guarded = q -> new SearchResponse(com.group16.ooosearch.engine.RealSearchEngine.HIDDEN_QUERY,
+                new com.group16.ooosearch.model.KeywordList(), List.of(), List.of()).withFailure("ATTACK");
+        SearchResponseDto dto = new SearchService(guarded).search("<script>alert(1)</script>");
+        assertEquals(com.group16.ooosearch.engine.RealSearchEngine.HIDDEN_QUERY, dto.query());
+        assertEquals("ATTACK", dto.failure());
+    }
 }

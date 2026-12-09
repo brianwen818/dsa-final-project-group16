@@ -785,7 +785,7 @@ notes/homeworks/
 | 6 | 劉又綺、鄭年芮 | 11/26 | 進行中（PR #4 草稿：ChatGPT 30/90 筆已評，Gemini、DeepSeek 待取得） | [stage6](notes/stage-reports/stage6-report.md) |
 | 任意輸入強化、UI 改版、必殺技 | — | — | 已完成（12/10） | [2026-12-10-report](notes/stage-reports/2026-12-10-report.md) |
 
-全部 347 個測試通過（`./mvnw test`），其中 211 個是「隨便輸入」測試（`RobustQueryTest`）。
+全部 355 個測試通過（`./mvnw test`），其中 211 個是「隨便輸入」測試（`RobustQueryTest`）。
 
 **待處理：**
 

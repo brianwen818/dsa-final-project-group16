@@ -272,7 +272,9 @@ public class SearchService {
         for (Passage p : response.getBestPassages(BEST_ANSWERS)) {
             best.add(toDto(p));
         }
-        return new SearchResponseDto(query, elapsedMs, false, expandedDtos, siteDtos,
+        // 攻擊字串、注入、髒話：引擎已把查詢換成「（已隱藏）」，網頁上不再顯示原字
+        String shownQuery = RealSearchEngine.HIDDEN_QUERY.equals(response.getQuery()) ? response.getQuery() : query;
+        return new SearchResponseDto(shownQuery, elapsedMs, false, expandedDtos, siteDtos,
                 response.getNotes(), response.getSuggestions(), response.getHighlightTerms(), response.isPartial(),
                 best, response.getFailure());
     }

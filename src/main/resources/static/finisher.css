@@ -219,6 +219,50 @@
 .fx-crush .rider .arm-right { transform-origin: 149px 115px; }
 @keyframes raise { 0%, 15% { transform: none; } 30%, 100% { transform: rotate(180deg); } }
 
+/* ---------- 結界：騎士張開六角護盾，飛來的攻擊被彈回去 ---------- */
+.fx-shield .rider-wrap { left: 18%; }
+.fx-shield .rider .arm-left, .fx-shield .rider .arm-right { animation: raise 2.3s forwards; }
+.fx-shield .rider .arm-left { transform-origin: 51px 115px; }
+.fx-shield .rider .arm-right { transform-origin: 149px 115px; }
+.barrier {
+  position: absolute;
+  left: calc(18% + 120px);
+  top: 8%;
+  width: 150px;
+  height: 260px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.15), rgba(34, 211, 238, 0.55));
+  border: 3px solid #67e8f9;
+  transform: scaleY(0);
+  animation: barrier 2.3s ease-out forwards;
+}
+@keyframes barrier {
+  0%, 15% { transform: scaleY(0); opacity: 0; }
+  30% { transform: scaleY(1); opacity: 1; }
+  64% { filter: brightness(2.2); }
+  72%, 100% { transform: scaleY(1); filter: none; opacity: 0.9; }
+}
+.bolt {
+  position: absolute;
+  right: 0;
+  width: 70px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #fecaca, #ef4444);
+  box-shadow: 0 0 14px #ef4444;
+  opacity: 0;
+  animation: bolt 2.3s ease-in forwards;
+}
+.bolt.b1 { top: 22%; animation-delay: 0.1s; }
+.bolt.b2 { top: 42%; animation-delay: 0.25s; }
+.bolt.b3 { top: 62%; animation-delay: 0.4s; }
+@keyframes bolt {
+  0%, 20% { opacity: 0; transform: translateX(0); }
+  25% { opacity: 1; }
+  52% { opacity: 1; transform: translateX(-360px); }
+  70%, 100% { opacity: 0; transform: translateX(-60px) rotate(25deg); }
+}
+
 /* ---------- 充電中：坐下、Zzz ---------- */
 .fx-rest .rider-wrap { left: 40%; animation: sit 2.3s ease-out forwards; }
 @keyframes sit { 0% { transform: none; } 30%, 100% { transform: translateY(40px) scale(1, 0.85); } }
@@ -281,7 +325,7 @@
 .finisher-overlay.still { animation: none !important; transition: none !important; }
 .finisher-overlay.still .ring, .finisher-overlay.still .flash, .finisher-overlay.still .beam,
 .finisher-overlay.still .slash-line, .finisher-overlay.still .impact-coin, .finisher-overlay.still .wall,
-.finisher-overlay.still .shout { display: none; }
+.finisher-overlay.still .shout, .finisher-overlay.still .bolt { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .finisher-overlay * { animation: none !important; }
 }

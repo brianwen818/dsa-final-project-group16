@@ -24,6 +24,8 @@ import com.group16.ooosearch.search.CachedGoogleProvider;
 import com.group16.ooosearch.search.CandidateFinder;
 import com.group16.ooosearch.search.DuckDuckGoProvider;
 import com.group16.ooosearch.search.MediaWikiProvider;
+import com.group16.ooosearch.search.InputGuard;
+import com.group16.ooosearch.search.QueryBridge;
 import com.group16.ooosearch.search.QueryScope;
 import com.group16.ooosearch.search.QuestionParser;
 import com.group16.ooosearch.search.QueryTranslator;
@@ -66,6 +68,8 @@ public class RealSearchEngine implements SearchEngine {
     /** 每輪擴充後，用前幾個新擴充詞再搜尋。 */
     public static final int NEW_TERMS_PER_ROUND = 2;
     public static final int MORE_RESULTS_PER_PROVIDER = 3;
+    /** 攻擊字串、注入、髒話不再顯示原字，回應中的查詢改成這個。 */
+    public static final String HIDDEN_QUERY = "（已隱藏）";
 
     /** 一輪擴充的紀錄：新擴充詞（含權重）、相關度、再搜尋找到的新網址。 */
     public record ExpansionRound(int round, List<Keyword> terms, Map<String, Double> relevance, List<String> newUrls) {
@@ -151,8 +155,35 @@ public class RealSearchEngine implements SearchEngine {
         deadline = timeBudget == null ? Long.MAX_VALUE : System.currentTimeMillis() + timeBudget.toMillis();
         timeUp = false;
 
-        // 0. 只支援中文與英文；其他語言、純符號直接回覆回答不出來（不連網）
-        QueryScope.Language language = QueryScope.language(original, synonymsFile, baseKeywords);
+        // 0a. 攻擊字串、提示詞注入、髒話、只有注音：連網前就擋下（不送到外部搜尋網站）
+        InputGuard.Kind guard = InputGuard.classify(original);
+        if (guard != InputGuard.Kind.OK) {
+            boolean hide = guard == InputGuard.Kind.ATTACK || guard == InputGuard.Kind.INJECTION
+                    || guard == InputGuard.Kind.PROFANITY;
+            String note = switch (guard) {
+                case ATTACK -> "偵測到網頁攻擊字串，沒有送出搜尋";
+                case INJECTION -> "偵測到要求忽略指示的文字（提示詞注入），沒有送出搜尋";
+                case PROFANITY -> "這個詞不會拿去搜尋，換個關鍵字吧";
+                case BOPOMOFO -> "只有注音符號，看起來還沒選字";
+                default -> "";
+            };
+            progress.accept(note);
+            return new SearchResponse(hide ? HIDDEN_QUERY : original, baseKeywords, List.of(), List.of())
+                    .withDetails(List.of(note), List.of(), List.of(), false).withFailure(guard.name());
+        }
+
+        // 0b. 橋接：emoji、集數、長得像 OOO 的字先換成文字
+        List<String> bridgeNotes = new ArrayList<>();
+        QueryBridge.Result bridged = QueryBridge.bridge(original);
+        String working = original;
+        if (bridged.changed()) {
+            working = QueryScope.clean(bridged.query());
+            bridgeNotes.add(bridged.note());
+            progress.accept(bridged.note());
+        }
+
+        // 0c. 只支援中文與英文；其他語言、純符號直接回覆回答不出來（不連網）
+        QueryScope.Language language = QueryScope.language(working, synonymsFile, baseKeywords);
         if (language != QueryScope.Language.SUPPORTED) {
             String failure = language == QueryScope.Language.OTHER ? "UNSUPPORTED_LANGUAGE" : "NO_LETTERS";
             String note = language == QueryScope.Language.OTHER
@@ -163,14 +194,22 @@ public class RealSearchEngine implements SearchEngine {
                     .withDetails(List.of(note), List.of(), List.of(), false).withFailure(failure);
         }
 
+        // 0d. 亂打（asdfghjkl、哈哈哈哈）：不浪費 1～2 分鐘去搜尋
+        java.util.Set<String> known = QueryScope.knownForms(synonymsFile, baseKeywords);
+        if (InputGuard.isGibberish(working, known)) {
+            String note = "看起來是亂打的字，沒有送出搜尋";
+            progress.accept(note);
+            return new SearchResponse(original, baseKeywords, List.of(), List.of())
+                    .withDetails(List.of(note), List.of(), List.of(), false).withFailure("GIBBERISH");
+        }
+
         // 問句先拆成關鍵詞（「安卡最後怎麼了？」→「安卡 最後」）
-        String query = original;
+        String query = working;
         String questionNote = null;
-        if (QuestionParser.looksLikeQuestion(original)) {
-            List<String> keyTerms = QuestionParser.keyTerms(original,
-                    QueryScope.knownForms(synonymsFile, baseKeywords));
+        if (QuestionParser.looksLikeQuestion(working)) {
+            List<String> keyTerms = QuestionParser.keyTerms(working, known);
             query = QueryScope.clean(String.join(" ", keyTerms));
-            if (!query.equals(original)) {
+            if (!query.equals(working)) {
                 questionNote = "問句理解為關鍵詞：「" + query + "」";
                 progress.accept(questionNote);
             }
@@ -254,7 +293,7 @@ public class RealSearchEngine implements SearchEngine {
             rank++;
         }
         progress.accept("完成：" + results.size() + " 個網站，擴充詞 " + names(expanded));
-        List<String> notes = new ArrayList<>();
+        List<String> notes = new ArrayList<>(bridgeNotes);
         if (questionNote != null) {
             notes.add(questionNote);
         }

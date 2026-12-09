@@ -191,8 +191,17 @@ public final class QueryScope {
     private record Term(Keyword keyword, TermMatch match) {
     }
 
+    private static final Pattern EPISODE = Pattern.compile("^第(\\d{1,2})[集話话回]$");
+
     private static Term term(String word, List<String> translations, Path synonymsFile, KeywordList keywords,
                              Map<String, List<String>> groups) throws IOException {
+        java.util.regex.Matcher episode = EPISODE.matcher(word);
+        if (episode.matches()) { // 集數：網頁上「第13話」「第13集」兩種寫法都有
+            String n = episode.group(1);
+            List<String> aliases = new ArrayList<>(List.of("第" + n + "話", "第" + n + "集", "第" + n + "话", "第" + n + "回"));
+            aliases.removeIf(a -> a.equals(word));
+            return new Term(new Keyword(word, 1.0, aliases), new TermMatch(word, MatchKind.EXACT, List.of()));
+        }
         Keyword exact = exactKeyword(word, translations, synonymsFile, keywords);
         if (!exact.getAliases().isEmpty() || isKnownForm(word, groups)) {
             List<String> names = namesContaining(exact.getForms(), groups);
@@ -299,6 +308,10 @@ public final class QueryScope {
             }
             for (SpellingSuggester.Match close : SpellingSuggester.closest(match.term(), candidates, 3,
                     SpellingSuggester.SUGGEST_THRESHOLD)) {
+                if (!plausibleLatinTypo(match.term(), close.candidate().form())
+                        || (isLatin(match.term()) && close.similarity() < LATIN_SUGGEST_THRESHOLD)) {
+                    continue;
+                }
                 String replaced = matches.size() == 1 ? close.candidate().canonical()
                         : query.replace(match.term(), close.candidate().canonical());
                 if (!replaced.equalsIgnoreCase(query) && result.size() < 3) {
@@ -356,6 +369,30 @@ public final class QueryScope {
         Set<String> forms = new LinkedHashSet<>();
         groups(synonymsFile, keywords).values().forEach(forms::addAll);
         return forms;
+    }
+
+    /**
+     * 英文的錯字通常開頭字母是對的，長度也差不多；不檢查的話「ignore」會因為和「dinosaur」有 4 個字母依序相同
+     * 而被建議成「恐龍」。中文不受這條限制。
+     */
+    /** 英文建議的相似度門檻（中文用 {@link SpellingSuggester#SUGGEST_THRESHOLD} 0.5）。 */
+    static final double LATIN_SUGGEST_THRESHOLD = 0.65;
+
+    private static boolean isLatin(String term) {
+        String t = fold(term);
+        return !t.isEmpty() && Character.UnicodeScript.of(t.codePointAt(0)) == Character.UnicodeScript.LATIN;
+    }
+
+    private static boolean plausibleLatinTypo(String term, String form) {
+        String t = fold(term);
+        String f = fold(form);
+        if (t.isEmpty() || f.isEmpty() || !Character.isLetter(t.charAt(0))
+                || Character.UnicodeScript.of(t.codePointAt(0)) != Character.UnicodeScript.LATIN) {
+            return true;
+        }
+        int lt = t.length();
+        int lf = f.length();
+        return t.charAt(0) == f.charAt(0) && Math.abs(lt - lf) <= Math.max(2, Math.min(lt, lf) / 2);
     }
 
     /** 比對用：全形轉半形、轉小寫。 */

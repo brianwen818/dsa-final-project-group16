@@ -41,6 +41,41 @@ const Finisher = (() => {
       shout: "太長了，壓縮！",
       explain: "查詢超過 100 個字。請縮短成幾個關鍵詞，或一句短問題。",
     },
+    ATTACK: {
+      name: "防禦結界",
+      fx: "shield",
+      core: "#0891b2",
+      shout: "攻擊字串，反彈！",
+      explain: "偵測到網頁攻擊字串（例如 HTML、SQL 注入、路徑穿越）。這段文字沒有被送去搜尋，也不會在網頁上執行。想查 OOO 的資料，請直接輸入關鍵字。",
+    },
+    INJECTION: {
+      name: "指令反彈盾",
+      fx: "shield",
+      core: "#0891b2",
+      shout: "想改我的指令？反彈！",
+      explain: "偵測到要求忽略指示的文字（提示詞注入）。搜尋引擎只會把輸入當成要查的詞，不會照著執行，所以這次沒有送出搜尋。",
+    },
+    PROFANITY: {
+      name: "冷靜一下",
+      fx: "rest",
+      core: "#64748b",
+      shout: "深呼吸……",
+      explain: "這個詞不會拿去搜尋。換個關鍵字吧，例如角色名、道具名，或直接問一個問題。",
+    },
+    BOPOMOFO: {
+      name: "選字提醒光",
+      fx: "beam",
+      core: "#16a34a",
+      shout: "還沒選字喔！",
+      explain: "只有注音符號，看起來還沒選字。選好字再搜尋一次吧。",
+    },
+    GIBBERISH: {
+      name: "雜訊粉碎斬",
+      fx: "slash",
+      core: "#0ea5e9",
+      shout: "亂打的吧，看招！",
+      explain: "這看起來是隨手亂打的字（鍵盤連續按鍵或同一個字一直重複），所以沒有花一兩分鐘去搜尋。",
+    },
     BUSY: {
       name: "能量充電中",
       fx: "rest",
@@ -122,6 +157,8 @@ const Finisher = (() => {
         return `<div class="impact-coin"></div>`;
       case "beam":
         return `<div class="victim typo">${text}</div><div class="beam"></div>`;
+      case "shield":
+        return `<div class="barrier"></div><div class="bolt b1"></div><div class="bolt b2"></div><div class="bolt b3"></div>`;
       case "crush":
         return `<div class="wall top"></div><div class="victim long">${text}</div><div class="wall bottom"></div>`;
       default:
