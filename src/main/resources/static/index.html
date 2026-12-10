@@ -3,10 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070b1f" />
   <title>OOO 資料搜尋器 — 假面騎士OOO 搜尋引擎</title>
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/finisher.css" />
+  <link rel="stylesheet" href="/theme-city.css" />
 </head>
-<body>
+<body class="theme-city">
+  <a class="skip-link" href="#results-section">跳到搜尋結果</a>
   <div class="tatoba-bar" aria-hidden="true">
     <span class="medal-red"></span>
     <span class="medal-yellow"></span>
@@ -14,28 +18,112 @@
   </div>
 
   <header class="hero">
-    <div class="container">
-      <h1 class="brand-title">OOO 資料搜尋器</h1>
-      <p class="brand-subtitle">
-        每個網站附上同時提到查詢詞（黃色標示）與《假面騎士OOO》的段落、章節路徑、標籤與圖片
-      </p>
+    <!-- 城市夜景（原創插圖，純裝飾）：月亮、煙火、霓虹看板、大樓、漂浮的三色硬幣、雨、濕地面倒影 -->
+    <div class="city-scene" aria-hidden="true">
+      <div class="moon"></div>
+      <div class="firework f1"></div>
+      <div class="firework f2"></div>
+      <div class="firework f3"></div>
+      <div class="sparks"></div>
+      <svg class="skyline" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <pattern id="win" width="14" height="18" patternUnits="userSpaceOnUse">
+            <rect width="14" height="18" fill="#0b1030" />
+            <rect x="3" y="4" width="5" height="7" fill="#ffd77a" opacity="0.55" />
+          </pattern>
+          <pattern id="win2" width="12" height="14" patternUnits="userSpaceOnUse">
+            <rect width="12" height="14" fill="#120b33" />
+            <rect x="2" y="3" width="4" height="5" fill="#7ee8ff" opacity="0.45" />
+          </pattern>
+          <linearGradient id="bb1" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#22e5ff" stop-opacity="0.9" />
+            <stop offset="1" stop-color="#2a3cff" stop-opacity="0.6" />
+          </linearGradient>
+          <linearGradient id="bb2" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stop-color="#ff2fb3" />
+            <stop offset="1" stop-color="#7b2cff" />
+          </linearGradient>
+        </defs>
+        <!-- 遠景大樓 -->
+        <g fill="url(#win2)" opacity="0.75">
+          <rect x="0" y="140" width="90" height="220" />
+          <rect x="120" y="90" width="70" height="270" />
+          <rect x="300" y="120" width="110" height="240" />
+          <rect x="520" y="70" width="80" height="290" />
+          <rect x="820" y="100" width="90" height="260" />
+          <rect x="1040" y="60" width="100" height="300" />
+          <rect x="1260" y="110" width="80" height="250" />
+        </g>
+        <!-- 近景大樓 -->
+        <g fill="url(#win)">
+          <rect x="40" y="190" width="120" height="170" />
+          <rect x="200" y="150" width="90" height="210" />
+          <rect x="420" y="170" width="130" height="190" />
+          <rect x="640" y="130" width="100" height="230" />
+          <rect x="930" y="160" width="120" height="200" />
+          <rect x="1160" y="140" width="110" height="220" />
+          <rect x="1330" y="180" width="110" height="180" />
+        </g>
+        <!-- 霓虹看板（原創文字） -->
+        <g class="billboards">
+          <rect x="205" y="95" width="150" height="70" rx="4" fill="url(#bb1)" />
+          <text x="280" y="125" text-anchor="middle" class="bb-text">COIN</text>
+          <text x="280" y="150" text-anchor="middle" class="bb-text small">SCANNER</text>
+          <rect x="960" y="88" width="170" height="64" rx="4" fill="url(#bb2)" />
+          <text x="1045" y="128" text-anchor="middle" class="bb-text">DESIRE 800</text>
+          <rect x="630" y="72" width="120" height="48" rx="4" fill="#ffc53d" opacity="0.9" />
+          <text x="690" y="104" text-anchor="middle" class="bb-text dark">OOO</text>
+        </g>
+      </svg>
+      <div class="medal m-red"></div>
+      <div class="medal m-yellow"></div>
+      <div class="medal m-green"></div>
+      <div class="rain"></div>
+      <div class="street"></div>
+    </div>
+    <div class="container hero-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="16" cy="24" r="9" fill="#ff2a3d" />
+          <circle cx="24" cy="24" r="9" fill="#ffd23f" opacity="0.92" />
+          <circle cx="32" cy="24" r="9" fill="#2ee66b" opacity="0.88" />
+        </svg>
+        <div>
+          <h1 class="brand-title"><span class="title-ooo">OOO</span><span class="title-zh">資料搜尋器</span></h1>
+          <p class="brand-subtitle">輸入任何詞或問題，找出和《假面騎士OOO》最相關的段落，並說明為什麼相關</p>
+        </div>
+      </div>
 
-      <form id="search-form" class="search-box" role="search">
-        <input
-          id="query-input"
-          type="text"
-          placeholder="輸入任何關鍵字，例如：貓咪、安卡 結局、核心硬幣..."
-          autocomplete="off"
-          required
-        />
-        <button id="search-btn" type="submit">搜尋</button>
+      <form id="search-form" class="search-box" role="search" aria-label="搜尋假面騎士OOO 資料">
+        <label for="query-input" class="search-label">關鍵字或問題（中文、英文）</label>
+        <div class="search-row">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <input
+            id="query-input"
+            type="search"
+            list="keyword-options"
+            placeholder="例如：貓咪、安卡 結局、安卡最後怎麼了？"
+            autocomplete="off"
+            enterkeyhint="search"
+            maxlength="100"
+            aria-describedby="search-help"
+            required
+          />
+          <button id="search-btn" type="submit"><span class="btn-en" aria-hidden="true">SCAN</span>搜尋</button>
+        </div>
+        <datalist id="keyword-options"></datalist>
+        <p id="search-help" class="search-help">支援多個詞、問句與錯字建議；第一次搜尋新詞約需 1～3 分鐘。</p>
       </form>
 
-      <div class="quick-queries">
-        <span class="quick-label">試試看：</span>
+      <div class="quick-queries" aria-label="試試看">
+        <span class="quick-label">試試看</span>
         <button type="button" class="chip" data-q="貓咪">貓咪</button>
         <button type="button" class="chip" data-q="核心硬幣">核心硬幣</button>
-        <button type="button" class="chip" data-q="安卡">安卡</button>
+        <button type="button" class="chip" data-q="安卡最後怎麼了？">安卡最後怎麼了？</button>
+        <button type="button" class="chip" data-q="Who is Ankh?">Who is Ankh?</button>
         <button type="button" class="chip" data-q="火野映司">火野映司</button>
         <button type="button" class="chip" data-q="鴻上基金會">鴻上基金會</button>
       </div>
@@ -43,14 +131,13 @@
   </header>
 
   <main class="container main-content">
-    <section id="status-bar" class="status-bar hidden" aria-live="polite"></section>
-
-    <section id="expanded-section" class="expanded-box hidden">
-      <h2>系統自動擴充的關鍵字</h2>
+    <section id="status-bar" class="status-bar hidden" role="status" aria-live="polite"></section>
+    <section id="notes-section" class="notes-box hidden" aria-live="polite" aria-label="查詢說明"></section>
+    <section id="expanded-section" class="expanded-box hidden" aria-labelledby="expanded-title">
+      <h2 id="expanded-title">系統自動擴充的關鍵字</h2>
       <div id="expanded-list" class="expanded-list"></div>
     </section>
-
-    <section id="results-section" class="results-list"></section>
+    <section id="results-section" class="results-list" aria-label="搜尋結果" tabindex="-1"></section>
   </main>
 
   <footer class="footer">
@@ -58,7 +145,7 @@
       Data Structure Final Project Group 16 — 假面騎士OOO 搜尋引擎
     </div>
   </footer>
-
+  <script src="/finisher.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -22,6 +22,9 @@ public class RealSiteRanker implements SiteRanker {
     List<SiteResult> results = new ArrayList<SiteResult>();
         
         for (String rootUrl : rootUrls) {
+            if (crawler.shouldStop()) {
+                break; // 超過時間上限：還沒爬的網站不列入（不標成「無法評分」，因為它們沒有被試過）
+            }
             // 1. 自動透過 BFS 爬蟲建立 WebTree
             WebTree tree = crawler.crawl(rootUrl, keywords);
             

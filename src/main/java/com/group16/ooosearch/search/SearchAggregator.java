@@ -35,7 +35,9 @@ public class SearchAggregator {
                 List<String> results = provider.search(query, limitPerProvider);
                 if (results != null) {
                     for (String url : results) {
-                        uniqueUrls.add(UrlCanonicalizer.canonicalize(url));
+                        if (isWebUrl(url)) {
+                            uniqueUrls.add(UrlCanonicalizer.canonicalize(url));
+                        }
                     }
                 }
             } catch (Exception e) {
@@ -44,5 +46,21 @@ public class SearchAggregator {
         }
 
         return new ArrayList<>(uniqueUrls);
+    }
+
+    /** 只收 http／https 而且有主機名稱的網址（搜尋來源偶爾回傳空字串、相對路徑或 javascript: 連結）。 */
+    static boolean isWebUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        try {
+            java.net.URI uri = new java.net.URI(url.strip());
+            String scheme = uri.getScheme();
+            return scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
+                    && uri.getHost() != null && !uri.getHost().isBlank();
+        } catch (java.net.URISyntaxException e) {
+            // 網址含空白、| 等未編碼字元時 URI 會拒絕，但瀏覽器與 Jsoup 仍能開啟
+            return url.strip().matches("(?i)https?://[^/\\s?#]+.*");
+        }
     }
 }

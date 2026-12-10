@@ -15,3 +15,8 @@ data/cache/
 
 # Personal homework (contains student IDs)
 # notes/homeworks/
+
+# 必殺技本機素材（組員自己放的影片片段、梗圖，版權不屬於本組，不上傳 GitHub）
+src/main/resources/static/finisher-media/*
+!src/main/resources/static/finisher-media/README.md
+!src/main/resources/static/finisher-media/media.example.json
