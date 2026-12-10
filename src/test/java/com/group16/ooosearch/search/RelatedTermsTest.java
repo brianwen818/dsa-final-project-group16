@@ -100,4 +100,33 @@ class RelatedTermsTest {
         assertTrue(group.passages().get(0).text().contains("singer")); // 拆字「歌」找不到，改由聯想詞「歌手」的英文寫法找到
         assertNull(response.getBridgeNote()); // 不再落到「慾望」
     }
+
+    private RealSearchEngine bookEngine(boolean withAssociations) throws IOException {
+        String site = "https://site.test/";
+        cache.put(site + "goto", "<html><head><title>假面騎士OOO</title></head><body>"
+                + "<p>後藤非常喜歡研究說明書，後來成為假面騎士OOO 的夥伴。</p>"
+                + "<p>假面騎士OOO 的主題曲由 singer 大黑摩季演唱。</p></body></html>");
+        KeywordList keywords = new KeywordList(List.of(new Keyword("假面騎士OOO", 5, List.of("OOO"))));
+        Path synonyms = dir.resolve("syn.txt");
+        Files.writeString(synonyms, "", StandardCharsets.UTF_8);
+        PageFetcher fetcher = new PageFetcher(cache, 0, 100);
+        RealSearchEngine engine = new RealSearchEngine(fetcher, (q, limit) -> List.of(),
+                List.of((q, limit) -> List.of(site + "goto")), keywords, synonyms,
+                new SemanticKeywordExpander(Path.of("data", "stopwords.txt"), null, keywords), q -> List.of());
+        return withAssociations ? engine.withRelatedTerms(new RelatedTerms(fetcher)) : engine;
+    }
+
+    @Test
+    void singleCharactersAreUsedOnlyWhenNothingElseIsFound() throws IOException {
+        // 沒有聯想詞：只剩拆成單字的「書」→ 說明書
+        SearchResponse alone = bookEngine(false).search("書包");
+        assertEquals(List.of("書"), alone.getRelatedGroups().stream().map(SearchResponse.RelatedGroup::term).toList());
+
+        // 有聯想詞找得到東西：不顯示單字
+        fakeWikidata("書包");
+        SearchResponse withAssociation = bookEngine(true).search("書包");
+        List<String> terms = withAssociation.getRelatedGroups().stream().map(SearchResponse.RelatedGroup::term).toList();
+        assertTrue(terms.contains("歌手"), terms.toString());
+        assertFalse(terms.contains("書"), terms.toString());
+    }
 }

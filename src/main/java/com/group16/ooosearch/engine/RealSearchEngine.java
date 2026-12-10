@@ -455,7 +455,7 @@ public class RealSearchEngine implements SearchEngine {
         splitTerms.forEach(t -> partLabels.add(t.label()));
         progress.accept("搜不到「" + query + "」，拆開來找 " + partLabels + "，以及聯想詞 " + labels);
         // 順序：2 個字以上的拆字結果 → 聯想詞 → 單字。實測單字約一半是雜訊（「資」→ 資格、「包」→ 包括），
-        // 所以排最後，而且最多只顯示一組單字
+        // 所以單字最多一組，而且只在其他方法（含重搜）都沒有結果時才顯示
         List<RelatedTerms.Term> associations = terms;
         terms = new ArrayList<>();
         splitTerms.stream().filter(t -> !isSingleChar(t.label())).forEach(terms::add);
@@ -495,9 +495,6 @@ public class RealSearchEngine implements SearchEngine {
                 }
             }
         }
-        if (bestSingle != null && groups.size() < RELATED_GROUPS) {
-            groups.add(bestSingle);
-        }
         if (groups.isEmpty()) {
             // 已爬到的網頁都沒有：拿聯想詞重新搜尋。名稱短的通常比較通用、大眾也比較常想到
             // （「歌手」比「創作歌手」、「美國」比「鄉村音樂」更可能出現在 OOO 的網頁），最多試 NESTED_SEARCHES 個
@@ -519,6 +516,11 @@ public class RealSearchEngine implements SearchEngine {
                     break;
                 }
             }
+        }
+        // 單字拆字只在真的完全查不到時才用（其他方法都沒有結果；組員決定，2026-12-10）
+        if (groups.isEmpty() && bestSingle != null) {
+            progress.accept("其他方法都找不到，改用拆成單字的結果「" + bestSingle.term() + "」");
+            groups.add(bestSingle);
         }
         return groups;
     }
