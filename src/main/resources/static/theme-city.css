@@ -370,3 +370,19 @@ body.theme-city {
   border-radius: 12px;
   background: linear-gradient(90deg, rgba(5, 8, 22, 0.82), rgba(5, 8, 22, 0.55) 70%, transparent);
 }
+
+/* 標題 logo（index.html 的 .brand-logo）：有圖片時取代三色硬幣圖示與「OOO」文字 */
+.brand:has(.brand-logo) .brand-mark,
+.brand-title:has(.brand-logo) .title-ooo { display: none; }
+.theme-city .brand-title:has(.brand-logo) { align-items: center; }
+.brand-logo {
+  display: block;
+  width: auto;
+  height: clamp(64px, 9vw, 104px);
+  max-width: 100%;
+  transform: skewX(8deg); /* 抵銷標題的斜體變形，logo 本身已經是斜的 */
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.25)) drop-shadow(0 0 18px rgba(255, 42, 61, 0.45));
+}
+@media (max-width: 640px) {
+  .brand-logo { height: 56px; }
+}

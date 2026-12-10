@@ -39,7 +39,7 @@ form.addEventListener("submit", (e) => {
   runSearch(queryInput.value);
 });
 
-document.querySelectorAll(".quick-queries .chip").forEach((btn) => {
+document.querySelectorAll(".quick-queries .chip, .combo-card").forEach((btn) => {
   btn.addEventListener("click", () => {
     const q = btn.dataset.q;
     queryInput.value = q;
@@ -59,6 +59,7 @@ async function runSearch(rawQuery) {
   expandedSection.classList.add("hidden");
   showStatus(`正在搜尋「${query}」…`, false);
   showSkeleton();
+  if (typeof Cutscene !== "undefined") Cutscene.startWaiting(query); // 等待中輪播變身影片
 
   try {
     for (let poll = 0; poll < MAX_POLLS; poll++) {
@@ -75,9 +76,10 @@ async function runSearch(rawQuery) {
       if (!res.ok) {
         showStatus((data && data.message) || `搜尋失敗（HTTP ${res.status}），請稍後再試。`, true);
         const code = data && data.error;
-        if (code === "TOO_LONG") finisher("TOO_LONG", query, []);
-        else if (code === "BUSY") finisher("BUSY", query, []);
-        else if (res.status >= 500) finisher("ERROR", query, []);
+        if (code === "TOO_LONG") await fail(token, "TOO_LONG", query, [], false, true);
+        else if (code === "BUSY") await fail(token, "BUSY", query, [], false, true);
+        else if (res.status >= 500) await fail(token, "ERROR", query, [], false, true);
+        else if (typeof Cutscene !== "undefined") Cutscene.stop();
         return;
       }
 
@@ -91,17 +93,20 @@ async function runSearch(rawQuery) {
       renderResults(data.results || [], data);
       renderBridge(data);
       renderRelated(data);
+      // 結果已經排在影片底下：變身影片播完後，成功接必殺技影片、失敗接爆炸影片，播完就看到結果
       if (data.failure && data.failure !== "EMPTY") {
-        finisher(data.failure, data.query, data.suggestions || [], !!data.bridgeNote);
+        await fail(token, data.failure, data.query, data.suggestions || [], !!data.bridgeNote);
+      } else if (typeof Cutscene !== "undefined") {
+        await Cutscene.finale("kick");
       }
       return;
     }
     showStatus("搜尋時間太長，請稍後再試一次（已抓到的網頁會保留，下次比較快）。", true);
-    finisher("ERROR", query, []);
+    await fail(token, "ERROR", query, [], false, true);
   } catch (err) {
     if (token === currentSearch) {
       showStatus("無法連線至伺服器，請確認網站是否正在執行。", true);
-      finisher("ERROR", query, []);
+      await fail(token, "ERROR", query, [], false, true);
     }
   } finally {
     if (token === currentSearch) {
@@ -113,13 +118,24 @@ async function runSearch(rawQuery) {
   }
 }
 
-/** 回答不出來：放出必殺技（finisher.js）。 */
-function finisher(type, query, suggestions, hasBridge) {
+/**
+ * 搜尋失敗：先播爆炸影片（cutscene.js），再出現必殺技說明卡；沒有影片就照舊播必殺技動畫。
+ * now：查詢太長、排隊已滿、連不上伺服器這類錯誤，不等變身影片播完，立刻爆炸。
+ */
+async function fail(token, type, query, suggestions, hasBridge = false, now = false) {
+  const played = typeof Cutscene !== "undefined" && (await Cutscene.finale("bomb", { now }));
+  if (token !== currentSearch) return; // 影片播放時使用者已經開始新的搜尋
+  finisher(type, query, suggestions, hasBridge, played);
+}
+
+/** 回答不出來：放出必殺技（finisher.js）。skipAnimation：剛播過影片，直接顯示說明卡。 */
+function finisher(type, query, suggestions, hasBridge, skipAnimation = false) {
   if (typeof Finisher === "undefined") return;
   Finisher.play(type, {
     query,
     suggestions,
     hasBridge,
+    skipAnimation,
     onSuggest: (s) => {
       queryInput.value = s;
       runSearch(s);
@@ -152,6 +168,13 @@ function showProgress(pending) {
     : `正在搜尋「${pending.query}」，已經 ${seconds} 秒（第一次搜尋新詞約需 1～3 分鐘）。`;
   const steps = (pending.progress || []).slice(-3).join("\n");
   showStatus(steps ? `${head}\n${steps}` : head, false);
+  if (typeof Cutscene !== "undefined") {
+    Cutscene.setProgress({
+      queued: pending.status === "queued",
+      position: pending.position,
+      steps: pending.progress || [],
+    });
+  }
 }
 
 /** 查詢怎麼被理解（多詞、部分比對、錯字、翻譯、時間上限）與「你是不是要找」。 */

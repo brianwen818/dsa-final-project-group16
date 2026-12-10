@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/finisher.css" />
   <link rel="stylesheet" href="/theme-city.css" />
+  <link rel="stylesheet" href="/decor.css" />
 </head>
 <body class="theme-city">
   <a class="skip-link" href="#results-section">跳到搜尋結果</a>
@@ -20,6 +21,8 @@
   <header class="hero">
     <!-- 城市夜景（原創插圖，純裝飾）：月亮、煙火、霓虹看板、大樓、漂浮的三色硬幣、雨、濕地面倒影 -->
     <div class="city-scene" aria-hidden="true">
+      <!-- 主視覺：塔托巴（decor.css，只在寬螢幕顯示；圖片不在就移除） -->
+      <img class="hero-rider" src="/logo/tatoba.jpeg" alt="" onerror="this.remove()" />
       <div class="moon"></div>
       <div class="firework f1"></div>
       <div class="firework f2"></div>
@@ -89,7 +92,9 @@
           <circle cx="32" cy="24" r="9" fill="#2ee66b" opacity="0.88" />
         </svg>
         <div>
-          <h1 class="brand-title"><span class="title-ooo">OOO</span><span class="title-zh">資料搜尋器</span></h1>
+          <!-- 標題 logo（resources/logo/，不進 git）；檔案不在時移除圖片，改顯示原本的「OOO」文字 -->
+          <h1 class="brand-title"><img class="brand-logo" src="/logo/Kamen_rider_OOO.png" alt="假面騎士OOO"
+              width="330" height="91" onerror="this.remove()" /><span class="title-ooo">OOO</span><span class="title-zh">資料搜尋器</span></h1>
           <p class="brand-subtitle">輸入任何詞或問題，找出和《假面騎士OOO》最相關的段落，並說明為什麼相關</p>
         </div>
       </div>
@@ -138,6 +143,48 @@
       <div id="expanded-list" class="expanded-list"></div>
     </section>
     <section id="results-section" class="results-list" aria-label="搜尋結果" tabindex="-1"></section>
+
+    <!-- 組合圖卡（decor.css）：圖片在 resources/logo/，不進 git；沒有圖片時只顯示代表色與名稱。點一下就搜尋該組合 -->
+    <section class="combo-gallery" aria-labelledby="combo-title">
+      <div class="combo-head">
+        <h2 id="combo-title">OOO 的組合</h2>
+        <p>點一張卡片，直接搜尋那個組合</p>
+      </div>
+      <div class="combo-grid">
+        <button type="button" class="combo-card c-tatoba" data-q="塔托巴組合" aria-label="搜尋塔托巴組合" style="--pos: 57% 6%; --zoom: 1.15">
+          <img src="/logo/tatoba.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">塔托巴</span><span class="combo-en">TaToBa</span>
+        </button>
+        <button type="button" class="combo-card c-green" data-q="鍬螳蝗組合" aria-label="搜尋鍬螳蝗組合" style="--pos: 50% 0%; --zoom: 1.1">
+          <img src="/logo/insect.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">鍬螳蝗</span><span class="combo-en">GataKiriBa</span>
+        </button>
+        <button type="button" class="combo-card c-yellow" data-q="獅虎豹組合" aria-label="搜尋獅虎豹組合" style="--pos: 45% 0%; --zoom: 1.3">
+          <img src="/logo/lion.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">獅虎豹</span><span class="combo-en">LaToraTah</span>
+        </button>
+        <button type="button" class="combo-card c-silver" data-q="犀猩象組合" aria-label="搜尋犀猩象組合" style="--pos: 40% 0%; --zoom: 1.3">
+          <img src="/logo/gorilla.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">犀猩象</span><span class="combo-en">SaGohZo</span>
+        </button>
+        <button type="button" class="combo-card c-red" data-q="鷹雀鷲組合" aria-label="搜尋鷹雀鷲組合" style="--pos: 50% 0%; --zoom: 1.35">
+          <img src="/logo/ego.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">鷹雀鷲</span><span class="combo-en">TaJaDor</span>
+        </button>
+        <button type="button" class="combo-card c-blue" data-q="鯨鰻章組合" aria-label="搜尋鯨鰻章組合" style="--pos: 50% 0%; --zoom: 1.15">
+          <img src="/logo/fish.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">鯨鰻章</span><span class="combo-en">ShaUTa</span>
+        </button>
+        <button type="button" class="combo-card c-purple" data-q="翼角暴組合" aria-label="搜尋翼角暴組合" style="--pos: 50% 20%; --zoom: 1.1">
+          <img src="/logo/dinasour.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">翼角暴</span><span class="combo-en">PuToTyra</span>
+        </button>
+        <button type="button" class="combo-card c-eternity" data-q="鳥系永恆聯組" aria-label="搜尋鳥系永恆聯組" style="--pos: 50% 0%; --zoom: 1.05">
+          <img src="/logo/eternity-ego.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">鳥系永恆</span><span class="combo-en">TaJaDor Eternity</span>
+        </button>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -145,6 +192,8 @@
       Data Structure Final Project Group 16 — 假面騎士OOO 搜尋引擎
     </div>
   </footer>
+  <script src="/bgm.js"></script>
+  <script src="/cutscene.js"></script>
   <script src="/finisher.js"></script>
   <script src="/app.js"></script>
 </body>

@@ -186,13 +186,15 @@ const Finisher = (() => {
   }
 
   /**
-   * 放出必殺技。type：回答不出來的原因；opts：{ query, suggestions, onSuggest(q), onRetry() }。
+   * 放出必殺技。type：回答不出來的原因；opts：{ query, suggestions, onSuggest(q), onRetry(), skipAnimation }。
+   * skipAnimation：剛播過影片（cutscene.js），不再播動作，直接顯示說明卡。
    */
   function play(type, opts = {}) {
     close();
     const move = MOVES[type] || MOVES.NO_RESULTS;
     const overlay = document.createElement("div");
-    overlay.className = `finisher-overlay fx-${move.fx}${reduceMotion() ? " still" : ""}`;
+    const still = reduceMotion() || !!opts.skipAnimation;
+    overlay.className = `finisher-overlay fx-${move.fx}${still ? " still" : ""}`;
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", `必殺技：${move.name}`);
@@ -240,8 +242,8 @@ const Finisher = (() => {
       if (e.target === overlay && overlay.classList.contains("done")) close();
     });
 
-    const src = mediaFor(type);
-    let duration = reduceMotion() ? 0 : 2300;
+    const src = opts.skipAnimation ? null : mediaFor(type);
+    let duration = still ? 0 : 2300;
     if (src) {
       // 使用者自己的素材：取代原創角色的動作；影片播完（最多 8 秒）或圖片顯示 2.5 秒後出現說明卡
       const stage = overlay.querySelector(".stage");
