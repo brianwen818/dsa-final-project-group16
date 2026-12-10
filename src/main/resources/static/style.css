@@ -148,6 +148,12 @@ body {
 .search-row button:active { transform: scale(0.98); }
 .search-row button:disabled { background: #64748b; cursor: progress; }
 .search-help { margin: 0; font-size: var(--text-xs); color: var(--color-muted-foreground); }
+/* 搜尋時間上限 */
+.budget-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 var(--space-1); font-size: var(--text-sm); }
+.budget-row label { font-weight: 700; }
+.budget-row select { font: inherit; padding: 4px 8px; border-radius: var(--radius-sm, 6px); border: 1px solid var(--color-muted); background: var(--color-card); color: inherit; cursor: pointer; }
+.budget-help { font-size: var(--text-xs); color: var(--color-muted-foreground); }
+.budget-warn { color: #b45309; font-weight: 700; }
 
 .quick-queries { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .quick-label { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted-foreground); margin-right: var(--space-1); }
@@ -348,6 +354,13 @@ a.passage-path:hover { text-decoration: underline; }
 .related-group h3 small { font-size: var(--text-xs); font-weight: 400; color: var(--color-muted-foreground); }
 .related-answer .best-site { font-size: var(--text-xs); color: var(--color-muted-foreground); margin: -2px 0 var(--space-2); }
 
+/* 假面騎士備援：OOO 裡找不到，改列出和假面騎士（整個系列）有關的網站 */
+.result-card.franchise-answer { border: 2px solid #f59e0b; background: linear-gradient(180deg, #fffbeb, var(--color-card) 140px); }
+.franchise-answer h2 { margin: 0 0 var(--space-2); font-size: var(--text-base); color: #b45309; }
+.franchise-answer .best-site { font-size: var(--text-xs); color: var(--color-muted-foreground); margin: -2px 0 var(--space-2); }
+.franchise-sites { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.franchise-sites .result-card { margin: 0; }
+
 /* 載入中的骨架（保留版面、不閃爍） */
 .skeleton { display: grid; gap: var(--space-4); }
 .skeleton-card {
@@ -358,6 +371,13 @@ a.passage-path:hover { text-decoration: underline; }
   animation: shimmer 1.4s linear infinite;
 }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* 播搜尋影片時（cutscene.js 在 body 加 cutscene-open）：被影片蓋住的動畫全部暫停，把效能留給影片 */
+.cutscene-open .city-scene *,
+.cutscene-open .search-row button::after,
+.cutscene-open .skeleton-card,
+.cutscene-open .burn-fx,
+.cutscene-open .burn-fx * { animation-play-state: paused !important; }
 
 .footer {
   border-top: 1px solid var(--color-border);
@@ -401,6 +421,47 @@ a.passage-path:hover { text-decoration: underline; }
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 .bgm-toggle:hover { background: rgba(18, 11, 51, 0.95); }
+
+/* 入口畫面（bgm.js）：瀏覽器擋下自動播放音樂時才出現，點一下進入就開始播 */
+.bgm-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: radial-gradient(ellipse at center, rgba(18, 11, 51, 0.88), rgba(5, 8, 22, 0.97));
+  backdrop-filter: blur(4px);
+}
+.bgm-gate-card {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  max-width: 420px;
+  padding: var(--space-6) var(--space-5);
+  border-radius: 16px;
+  border: 1px solid rgba(34, 229, 255, 0.45);
+  background: rgba(11, 16, 48, 0.92);
+  box-shadow: 0 0 40px rgba(34, 229, 255, 0.25);
+  text-align: center;
+  color: #ffffff;
+}
+.bgm-gate-title { margin: 0; font-size: 1.6rem; font-weight: 900; font-style: italic; text-shadow: 0 0 14px rgba(255, 42, 61, 0.6); }
+.bgm-gate-text { margin: 0; color: #c9d2ef; font-size: var(--text-sm); }
+.bgm-gate-enter {
+  padding: 12px 28px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff2a3d, #ffd23f, #2ee66b);
+  color: #0a081e;
+  font: inherit;
+  font-weight: 900;
+  font-size: 1.05rem;
+  cursor: pointer;
+  box-shadow: 0 0 22px rgba(255, 210, 63, 0.45);
+}
+.bgm-gate-enter:focus-visible, .bgm-gate-quiet:focus-visible { outline: 2px solid #22e5ff; outline-offset: 3px; }
+.bgm-gate-quiet { border: 0; background: none; color: #aab4d8; font: inherit; font-size: var(--text-sm); text-decoration: underline; cursor: pointer; }
 .bgm-toggle[aria-pressed="false"] { opacity: 0.75; }
 
 /* 搜尋動畫影片（cutscene.js）：全螢幕黑幕，在必殺技說明卡（1000）之下。左邊影片、右邊搜尋進度側欄 */

@@ -69,7 +69,7 @@
   | `henshin/henshin-by-form/` | 變身影片 | `編號-型態.mp4`，例如 `01-Tatoba.mp4`；組合卡片的 `data-henshin` 對應去掉編號的檔名 |
   | `super-kick/` | 搜尋成功的影片 | 任意檔名 |
   | `bomb/` | 搜尋失敗的影片 | 任意檔名 |
-  | `logo/` | logo 與裝飾圖片 | `Kamen_rider_OOO.png`（去背 logo）、`tatoba.jpeg`、`forms.jpg`、組合卡片用的 8 張圖（檔名寫在 `index.html`） |
+  | `logo/` | logo 與裝飾圖片 | `Kamen_rider_OOO.png`（去背 logo）、`forms.jpg`、組合與騎士卡片用的 14 張圖（檔名和 `henshin-by-form/` 的變身影片相同，例如 `01-Tatoba.jpeg`） |
 
 - **PR #6 的衝突**：合併時 `index.html` 的標題那一行會衝突（兩邊都改了標題）。建議保留 PR #6 的結構，在標題最前面加回 logo 圖片：`<img class="brand-logo" src="/logo/Kamen_rider_OOO.png" alt="假面騎士OOO" width="330" height="91" onerror="this.remove()" />`。換成 GTA 主題後要再看一次 logo、主視覺與圖卡的效果。
 - **部署**：Render 上沒有這些素材，只有本機加 Cloudflare Tunnel 的 Demo 才會有影片與音樂。

@@ -2,7 +2,8 @@
  * 用 resources/logo/ 的圖片裝飾網站（2026-12-10）：
  *   .brand-logo：標題 logo，取代三色硬幣圖示與「OOO」文字。
  *   .hero::after：標題區右側的塔托巴主視覺（寬螢幕才顯示），邊緣淡出融入夜景。
- *   .combo-gallery：組合圖卡，點一下就搜尋該組合；背景是七組合並排圖 forms.jpg。
+ *   .combo-gallery：組合與騎士圖卡，點一下就搜尋；背景是七組合並排圖 forms.jpg。
+ * 圖卡圖片的檔名和變身影片相同（01-Tatoba.jpeg ↔ henshin-by-form/01-Tatoba.mp4）。
  * 圖片不進 git（版權屬東映），檔案不在時 index.html 會移除 <img>，卡片只剩代表色與名稱。
  * 這些樣式全部放在這個檔案、不寫進主題檔（theme-*.css），換主題時不必搬。
  */
@@ -19,7 +20,7 @@ html { background-color: #050816; }
     right: 0;
     bottom: 0;
     width: 62%;
-    background: url("/logo/tatoba.jpeg") 70% 0% / cover no-repeat;
+    background: url("/logo/01-Tatoba.jpeg") 70% 0% / cover no-repeat;
     z-index: 1; /* 在夜景前面，標題與搜尋框（.hero-inner，z-index 2）後面 */
     pointer-events: none;
     /* 只露出人物：以頭部和胸口為中心的橢圓，往外淡出；原圖左下角的 logo 與灰牆都淡掉 */
@@ -71,8 +72,11 @@ html { background-color: #050816; }
 
 .combo-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(7, 1fr); /* 14 張卡片排成 2 列 */
   gap: var(--space-3);
+}
+@media (max-width: 1100px) {
+  .combo-grid { grid-template-columns: repeat(4, 1fr); }
 }
 .combo-card {
   --c1: #ff2a3d;
@@ -135,6 +139,15 @@ html { background-color: #050816; }
 .c-blue { --c1: #38bdf8; --c2: #1e40af; }
 .c-purple { --c1: #b57bff; --c2: #5b21b6; }
 .c-eternity { --c1: #ffd23f; --c2: #ff2a3d; }
+.c-burakawani { --c1: #ff8a1f; --c2: #9a3412; }
+.c-tamashii { --c1: #ff2a3d; --c2: #1f1f2e; }
+.c-super-tatoba { --c1: #ffd23f; --c2: #2ee66b; }
+.c-super-tatoba::after { background:
+    linear-gradient(90deg, #ff2a3d 33%, #ffd23f 33% 66%, #2ee66b 66%) top / 100% 4px no-repeat,
+    linear-gradient(180deg, transparent 45%, rgba(5, 8, 22, 0.92) 88%); }
+.c-birth { --c1: #5eead4; --c2: #4b5563; }
+.c-birthx { --c1: #22e5ff; --c2: #ff2fb3; }
+.c-goda { --c1: #a855f7; --c2: #16a34a; }
 
 @media (max-width: 640px) {
   .combo-gallery { padding: var(--space-4); }

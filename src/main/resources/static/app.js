@@ -7,8 +7,27 @@ const expandedList = document.getElementById("expanded-list");
 const resultsSection = document.getElementById("results-section");
 const notesSection = document.getElementById("notes-section");
 
-const POLL_INTERVAL_MS = 2000;
-const MAX_POLLS = 150; // 最多等 5 分鐘
+// 伺服器每次請求最多等 2 秒（搜完就馬上回），前端只要短暫停一下再問，結果出來時不會多等
+const POLL_INTERVAL_MS = 300;
+// 前端最多等多久：使用者選的時間上限之外，再留時間給找不到時的備援搜尋（聯想詞、假面騎士、慾望）
+const EXTRA_WAIT_MS = 3 * 60 * 1000;
+
+// 首頁的「搜尋時間上限」（秒）：記住使用者的選擇，送給伺服器（/api/search 的 budget）
+const budgetSelect = document.getElementById("budget-select");
+const BUDGET_KEY = "ooo-search-budget";
+const DEFAULT_BUDGET = 60;
+try {
+  const saved = localStorage.getItem(BUDGET_KEY);
+  if (saved && [...budgetSelect.options].some((o) => o.value === saved)) budgetSelect.value = saved;
+} catch (_) {}
+budgetSelect.addEventListener("change", () => {
+  try {
+    localStorage.setItem(BUDGET_KEY, budgetSelect.value);
+  } catch (_) {}
+});
+const budgetSeconds = () => Number(budgetSelect.value) || DEFAULT_BUDGET;
+/** 「1 分鐘」「90 秒」這類給人看的時間。 */
+const formatSeconds = (s) => (s % 60 === 0 ? `${s / 60} 分鐘` : `${s} 秒`);
 let currentSearch = 0; // 每次新搜尋 +1；舊搜尋的回應到達時直接忽略
 
 // 搜尋框的輸入建議（關鍵字表與同義詞表）
@@ -47,13 +66,23 @@ document.querySelectorAll(".quick-queries .chip, .combo-card").forEach((btn) => 
   });
 });
 
-/** 查詢裡有組合名稱（例如「塔托巴」、「獅虎豹組合的能力」）時，回傳那個型態的變身影片名稱。 */
+/**
+ * 查詢裡有組合或騎士名稱（例如「塔托巴」、「獅虎豹組合的能力」）時，回傳那個型態的變身影片名稱。
+ * 取最長的名稱：「Birth X」不能被當成「Birth」，「超級塔托巴」不能被當成「塔托巴」。
+ */
 function henshinFor(query) {
+  const text = query.toLowerCase();
+  let best = null;
+  let bestLength = 0;
   for (const card of document.querySelectorAll(".combo-card[data-henshin]")) {
-    const name = card.querySelector(".combo-name");
-    if (name && query.includes(name.textContent.trim())) return card.dataset.henshin;
+    const el = card.querySelector(".combo-name");
+    const name = el ? el.textContent.trim().toLowerCase() : "";
+    if (name && name.length > bestLength && text.includes(name)) {
+      best = card.dataset.henshin;
+      bestLength = name.length;
+    }
   }
-  return null;
+  return best;
 }
 
 async function runSearch(rawQuery, { henshin = null } = {}) {
@@ -70,12 +99,14 @@ async function runSearch(rawQuery, { henshin = null } = {}) {
   showSkeleton();
   if (typeof Cutscene !== "undefined") {
     // 等待中輪播變身影片；搜尋的是某個組合時，第一支播那個型態的變身
-    Cutscene.startWaiting(query, { form: henshin || henshinFor(query) });
+    Cutscene.startWaiting(query, { form: henshin || henshinFor(query), limit: budgetSeconds() });
   }
 
+  const budget = budgetSeconds();
+  const giveUpAt = Date.now() + budget * 1000 + EXTRA_WAIT_MS;
   try {
-    for (let poll = 0; poll < MAX_POLLS; poll++) {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+    while (Date.now() < giveUpAt) {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&budget=${budget}`);
       if (token !== currentSearch) return; // 使用者已經開始新的搜尋
       const data = await readJson(res);
 
@@ -97,7 +128,9 @@ async function runSearch(rawQuery, { henshin = null } = {}) {
 
       const cacheHint = data.fromCache ? "（來自快取）" : `（耗時 ${(data.elapsedMs / 1000).toFixed(1)} 秒）`;
       const scored = data.results.filter((r) => r.scorable && r.totalScore > 0).length;
-      showStatus(`搜尋「${data.query}」：${scored} 個網站和 OOO 相關，共檢查 ${data.results.length} 個網站 ${cacheHint}`,
+      const franchiseCount = (data.franchiseResults || []).length;
+      const franchiseHint = franchiseCount ? `；${franchiseCount} 個網站和假面騎士相關` : "";
+      showStatus(`搜尋「${data.query}」：${scored} 個網站和 OOO 相關${franchiseHint}，共檢查 ${data.results.length} 個網站 ${cacheHint}`,
         false);
       doneLoading();
       renderNotes(data);
@@ -105,11 +138,14 @@ async function runSearch(rawQuery, { henshin = null } = {}) {
       renderResults(data.results || [], data);
       renderBridge(data);
       renderRelated(data);
+      renderFranchise(data);
       // 結果已經排在影片底下：變身影片播完後，成功接必殺技影片、失敗接爆炸影片，播完就看到結果
       if (data.failure && data.failure !== "EMPTY") {
-        await fail(token, data.failure, data.query, data.suggestions || [], !!data.bridgeNote);
-      } else if (typeof Cutscene !== "undefined") {
-        await Cutscene.finale("kick");
+        await fail(token, data.failure, data.query, data.suggestions || [], !!data.bridgeNote,
+          false, (data.franchiseResults || []).length > 0);
+      } else {
+        if (typeof Cutscene !== "undefined") await Cutscene.finale("kick");
+        if (token === currentSearch) reveal(); // 必殺技播完、結果出現：爆炸並點燃最相關的卡片
       }
       return;
     }
@@ -131,22 +167,43 @@ async function runSearch(rawQuery, { henshin = null } = {}) {
 }
 
 /**
+ * 找到結果的揭曉特效（reveal.js）：爆炸，「最相關的回答」與前 3 名網站燒起來；
+ * 顏色跟著這次播的變身型態。只有聯想結果時改燒聯想卡片。
+ */
+function reveal() {
+  if (typeof Reveal === "undefined") return;
+  const cards = [
+    resultsSection.querySelector(":scope > .best-answer"),
+    ...resultsSection.querySelectorAll(":scope > .result-card[data-top]"),
+  ].filter(Boolean);
+  if (!cards.length) {
+    const related = resultsSection.querySelector(":scope > .related-answer");
+    if (related) cards.push(related);
+  }
+  Reveal.play(cards, typeof Cutscene !== "undefined" ? Cutscene.lastForm() : null);
+}
+
+/**
  * 搜尋失敗：先播爆炸影片（cutscene.js），再出現必殺技說明卡；沒有影片就照舊播必殺技動畫。
  * now：查詢太長、排隊已滿、連不上伺服器這類錯誤，不等變身影片播完，立刻爆炸。
  */
-async function fail(token, type, query, suggestions, hasBridge = false, now = false) {
+async function fail(token, type, query, suggestions, hasBridge = false, now = false, hasFranchise = false) {
   const played = typeof Cutscene !== "undefined" && (await Cutscene.finale("bomb", { now }));
   if (token !== currentSearch) return; // 影片播放時使用者已經開始新的搜尋
-  finisher(type, query, suggestions, hasBridge, played);
+  finisher(type, query, suggestions, hasBridge, played, hasFranchise);
 }
 
-/** 回答不出來：放出必殺技（finisher.js）。skipAnimation：剛播過影片，直接顯示說明卡。 */
-function finisher(type, query, suggestions, hasBridge, skipAnimation = false) {
+/**
+ * 回答不出來：放出必殺技（finisher.js）。skipAnimation：剛播過影片，直接顯示說明卡。
+ * hasFranchise：OOO 裡找不到，但找到和假面騎士有關的網站（說明卡會提到下方的結果）。
+ */
+function finisher(type, query, suggestions, hasBridge, skipAnimation = false, hasFranchise = false) {
   if (typeof Finisher === "undefined") return;
   Finisher.play(type, {
     query,
     suggestions,
     hasBridge,
+    hasFranchise,
     skipAnimation,
     onSuggest: (s) => {
       queryInput.value = s;
@@ -177,7 +234,7 @@ function showProgress(pending) {
   const seconds = (pending.elapsedMs / 1000).toFixed(0);
   const head = pending.status === "queued"
     ? `排隊中：前面還有 ${pending.position} 個查詢，輪到時會自動開始。`
-    : `正在搜尋「${pending.query}」，已經 ${seconds} 秒（第一次搜尋新詞約需 1～3 分鐘）。`;
+    : `正在搜尋「${pending.query}」，已經 ${seconds} 秒（時間上限 ${formatSeconds(budgetSeconds())}）。`;
   const steps = (pending.progress || []).slice(-3).join("\n");
   showStatus(steps ? `${head}\n${steps}` : head, false);
   if (typeof Cutscene !== "undefined") {
@@ -254,7 +311,8 @@ function renderResults(results, data) {
   const query = data.query;
   resultsSection.innerHTML = "";
   const relevant = results.filter((r) => r.scorable && r.totalScore > 0);
-  if (!relevant.length && !(data.relatedGroups || []).length) {
+  // 有假面騎士備援的結果時，那張卡片已經說明「找不到和 OOO 相關的網站」，這裡不再重複
+  if (!relevant.length && !(data.relatedGroups || []).length && !(data.franchiseResults || []).length) {
     const hint = (data.suggestions || []).length ? "可以試試上面的建議，" : "";
     resultsSection.innerHTML = `<div class="result-card empty">找不到同時和「${escapeHtml(query)}」與《假面騎士OOO》相關的網頁。${hint}或換個寫法（例如角色名、日文名）再搜尋。</div>`;
     if (!results.length) return;
@@ -262,54 +320,88 @@ function renderResults(results, data) {
 
   renderBestAnswers(data);
 
-  results.forEach((site) => {
-    const card = document.createElement("article");
-    card.className = "result-card";
-
-    const scoreHtml = site.scorable
-      ? `<span class="score-text">網站總分 ${Number(site.totalScore).toFixed(2)}</span>`
-      : `<span class="score-text unratable">無法評分</span>`;
-
-    const passages = (site.passages || []).slice(0, 3);
-    const passagesHtml = passages.length
-      ? `<div class="passage-list">${passages
-          .map((p) => renderPassage(p, buildHighlightTerms(query, data.highlightTerms || [], p.tags || [])))
-          .join("")}</div>`
-      : "";
-
-    const kwCountsEntries = Object.entries(site.keywordCounts || {})
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10);
-    const kwCountsHtml = kwCountsEntries.length
-      ? `<div class="kw-counts"><strong>各關鍵字次數：</strong>${kwCountsEntries
-          .map(([k, v]) => `${escapeHtml(k)} (${v})`)
-          .join("、")}</div>`
-      : "";
-
-    const treeHtml = site.tree
-      ? `<details class="tree-details">
-           <summary>展開網站樹狀結構</summary>
-           <ul class="tree-ul">${renderTreeNode(site.tree)}</ul>
-         </details>`
-      : "";
-
-    const footerHtml = kwCountsHtml || treeHtml
-      ? `<div class="card-footer">${kwCountsHtml}${treeHtml}</div>`
-      : "";
-
-    card.innerHTML = `
-      <div class="card-header">
-        <a class="site-link" href="${escapeAttr(site.rootUrl)}" target="_blank" rel="noopener noreferrer">
-          ${site.rank}. ${escapeHtml(site.title || site.rootUrl)}
-        </a>
-        ${scoreHtml}
-      </div>
-      ${passagesHtml}
-      ${footerHtml}
-    `;
-
+  results.forEach((site, i) => {
+    const card = siteCard(site, data);
+    if (i < 3 && site.scorable && site.totalScore > 0) card.dataset.top = String(i + 1); // 揭曉時會燃燒
     resultsSection.appendChild(card);
   });
+}
+
+/** 一個網站的結果卡：網站名稱與總分、相關段落、各關鍵字次數、網站樹狀結構。 */
+function siteCard(site, data) {
+  const query = data.query;
+  const card = document.createElement("article");
+  card.className = "result-card";
+
+  const scoreHtml = site.scorable
+    ? `<span class="score-text">網站總分 ${Number(site.totalScore).toFixed(2)}</span>`
+    : `<span class="score-text unratable">無法評分</span>`;
+
+  const passages = (site.passages || []).slice(0, 3);
+  const passagesHtml = passages.length
+    ? `<div class="passage-list">${passages
+        .map((p) => renderPassage(p, buildHighlightTerms(query, data.highlightTerms || [], p.tags || [])))
+        .join("")}</div>`
+    : "";
+
+  const kwCountsEntries = Object.entries(site.keywordCounts || {})
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10);
+  const kwCountsHtml = kwCountsEntries.length
+    ? `<div class="kw-counts"><strong>各關鍵字次數：</strong>${kwCountsEntries
+        .map(([k, v]) => `${escapeHtml(k)} (${v})`)
+        .join("、")}</div>`
+    : "";
+
+  const treeHtml = site.tree
+    ? `<details class="tree-details">
+         <summary>展開網站樹狀結構</summary>
+         <ul class="tree-ul">${renderTreeNode(site.tree)}</ul>
+       </details>`
+    : "";
+
+  const footerHtml = kwCountsHtml || treeHtml
+    ? `<div class="card-footer">${kwCountsHtml}${treeHtml}</div>`
+    : "";
+
+  card.innerHTML = `
+    <div class="card-header">
+      <a class="site-link" href="${escapeAttr(site.rootUrl)}" target="_blank" rel="noopener noreferrer">
+        ${site.rank}. ${escapeHtml(site.title || site.rootUrl)}
+      </a>
+      ${scoreHtml}
+    </div>
+    ${passagesHtml}
+    ${footerHtml}
+  `;
+
+  return card;
+}
+
+/**
+ * OOO 裡找不到（聯想詞也接不上）時，改找到的和假面騎士（整個系列）有關的網站：
+ * 說明、最相關的段落、網站卡片（排在所有結果最上面）。
+ */
+function renderFranchise(data) {
+  const sites = data.franchiseResults || [];
+  if (!sites.length) return;
+  const card = document.createElement("article");
+  card.className = "result-card franchise-answer";
+  card.innerHTML = "<h2>和假面騎士有關的網站</h2>"; // 下方說明寫「找不到和假面騎士OOO相關的網站，但…」
+  const intro = document.createElement("p");
+  intro.className = "bridge-intro";
+  intro.textContent = data.franchiseNote || "";
+  card.appendChild(intro);
+  const terms = buildHighlightTerms(data.query, [...(data.highlightTerms || []), "假面騎士"], []);
+  card.insertAdjacentHTML("beforeend", (data.franchiseAnswers || [])
+    .map((p) => `${renderPassage(p, terms)}<div class="best-site">出處：${escapeHtml(p.pageTitle || p.anchorUrl)}</div>`)
+    .join(""));
+  const list = document.createElement("div");
+  list.className = "franchise-sites";
+  const siteData = { ...data, highlightTerms: [...(data.highlightTerms || []), "假面騎士"] };
+  sites.forEach((site) => list.appendChild(siteCard(site, siteData)));
+  card.appendChild(list);
+  resultsSection.prepend(card);
 }
 
 /** 搜不到時，改從大家會聯想到的詞（Wikidata：職業、國籍、類型…）找到的 OOO 內容。 */

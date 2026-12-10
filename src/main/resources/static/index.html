@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/decor.css" />
   <link rel="stylesheet" href="/finisher.css" />
   <link rel="stylesheet" href="/theme-city.css" />
+  <link rel="stylesheet" href="/reveal.css" />
 </head>
 <body class="theme-city">
   <a class="skip-link" href="#results-section">跳到搜尋結果</a>
@@ -118,7 +119,18 @@
           <button id="search-btn" type="submit"><span class="btn-en" aria-hidden="true">SCAN</span>搜尋</button>
         </div>
         <datalist id="keyword-options"></datalist>
-        <p id="search-help" class="search-help">支援多個詞、問句與錯字建議；第一次搜尋新詞約需 1～3 分鐘。</p>
+        <div class="budget-row">
+          <label for="budget-select">搜尋時間上限</label>
+          <select id="budget-select" aria-describedby="budget-help">
+            <option value="30">30 秒</option>
+            <option value="60" selected>1 分鐘</option>
+            <option value="120">2 分鐘</option>
+            <option value="180">3 分鐘</option>
+            <option value="300">5 分鐘</option>
+          </select>
+          <span id="budget-help" class="budget-help"><strong class="budget-warn">⚠ 搜尋觸及上限時，結果可能不完整</strong>（時間到就先顯示已經找到的網站；上限越長，新詞的結果越完整）</span>
+        </div>
+        <p id="search-help" class="search-help">支援多個詞、問句與錯字建議；搜尋過的詞會馬上出現結果。</p>
       </form>
 
       <div class="quick-queries" aria-label="試試看">
@@ -142,45 +154,70 @@
     </section>
     <section id="results-section" class="results-list" aria-label="搜尋結果" tabindex="-1"></section>
 
-    <!-- 組合圖卡（decor.css）：圖片在 resources/logo/，不進 git；沒有圖片時只顯示代表色與名稱。點一下就搜尋該組合，
-         第一支變身影片播 data-henshin 指定的型態（henshin-by-form/ 裡去掉編號的檔名） -->
+    <!-- 組合與騎士圖卡（decor.css）：圖片在 resources/logo/，不進 git；沒有圖片時只顯示代表色與名稱。
+         圖片檔名和 henshin/henshin-by-form/ 的變身影片相同（例如 01-Tatoba.jpeg ↔ 01-Tatoba.mp4）。
+         點一下就搜尋 data-q，第一支變身影片播 data-henshin 指定的型態（影片檔名去掉編號） -->
     <section class="combo-gallery" aria-labelledby="combo-title">
       <div class="combo-head">
-        <h2 id="combo-title">OOO 的組合</h2>
-        <p>點一張卡片，直接搜尋那個組合</p>
+        <h2 id="combo-title">OOO 的組合與騎士</h2>
+        <p>點一張卡片，直接搜尋那個組合或騎士</p>
       </div>
       <div class="combo-grid">
         <button type="button" class="combo-card c-tatoba" data-q="塔托巴組合" data-henshin="Tatoba" aria-label="搜尋塔托巴組合" style="--pos: 57% 6%; --zoom: 1.15">
-          <img src="/logo/tatoba.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <img src="/logo/01-Tatoba.jpeg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">塔托巴</span><span class="combo-en">TaToBa</span>
         </button>
         <button type="button" class="combo-card c-green" data-q="鍬螳蝗組合" data-henshin="Gatakiriba" aria-label="搜尋鍬螳蝗組合" style="--pos: 50% 0%; --zoom: 1.1">
-          <img src="/logo/insect.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <img src="/logo/02-Gatakiriba.jpeg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">鍬螳蝗</span><span class="combo-en">GataKiriBa</span>
         </button>
         <button type="button" class="combo-card c-yellow" data-q="獅虎豹組合" data-henshin="Latorartar" aria-label="搜尋獅虎豹組合" style="--pos: 45% 0%; --zoom: 1.3">
-          <img src="/logo/lion.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <img src="/logo/03-Latorartar.jpeg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">獅虎豹</span><span class="combo-en">LaToraTah</span>
         </button>
         <button type="button" class="combo-card c-silver" data-q="犀猩象組合" data-henshin="Sagohzo" aria-label="搜尋犀猩象組合" style="--pos: 40% 0%; --zoom: 1.3">
-          <img src="/logo/gorilla.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <img src="/logo/04-Sagohzo.jpg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">犀猩象</span><span class="combo-en">SaGohZo</span>
         </button>
         <button type="button" class="combo-card c-red" data-q="鷹雀鷲組合" data-henshin="Tajador" aria-label="搜尋鷹雀鷲組合" style="--pos: 50% 0%; --zoom: 1.35">
-          <img src="/logo/ego.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <img src="/logo/05-Tajador.jpg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">鷹雀鷲</span><span class="combo-en">TaJaDor</span>
         </button>
         <button type="button" class="combo-card c-blue" data-q="鯨鰻章組合" data-henshin="Shauta" aria-label="搜尋鯨鰻章組合" style="--pos: 50% 0%; --zoom: 1.15">
-          <img src="/logo/fish.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <img src="/logo/06-Shauta.jpg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">鯨鰻章</span><span class="combo-en">ShaUTa</span>
         </button>
         <button type="button" class="combo-card c-purple" data-q="翼角暴組合" data-henshin="Putotyra" aria-label="搜尋翼角暴組合" style="--pos: 50% 20%; --zoom: 1.1">
-          <img src="/logo/dinasour.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <img src="/logo/07-Putotyra.jpg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">翼角暴</span><span class="combo-en">PuToTyra</span>
         </button>
+        <button type="button" class="combo-card c-burakawani" data-q="蛇龜鱷組合" data-henshin="Burakawani" aria-label="搜尋蛇龜鱷組合" style="--pos: 50% 0%; --zoom: 1">
+          <img src="/logo/09-Burakawani.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">蛇龜鱷</span><span class="combo-en">BuraKaWani</span>
+        </button>
+        <button type="button" class="combo-card c-tamashii" data-q="魂組合" data-henshin="Tamashii" aria-label="搜尋魂組合" style="--pos: 55% 0%; --zoom: 1">
+          <img src="/logo/10-Tamashii.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">魂</span><span class="combo-en">TaMaShii</span>
+        </button>
+        <button type="button" class="combo-card c-super-tatoba" data-q="超級塔托巴組合" data-henshin="Super-Tatoba" aria-label="搜尋超級塔托巴組合" style="--pos: 55% 0%; --zoom: 1">
+          <img src="/logo/13-Super-Tatoba.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">超級塔托巴</span><span class="combo-en">Super TaToBa</span>
+        </button>
         <button type="button" class="combo-card c-eternity" data-q="鳥系永恆聯組" data-henshin="Tajador-Eternity" aria-label="搜尋鳥系永恆聯組" style="--pos: 50% 0%; --zoom: 1.05">
-          <img src="/logo/eternity-ego.jpg" alt="" loading="lazy" onerror="this.remove()" />
+          <img src="/logo/11-Tajador-Eternity.jpg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">鳥系永恆</span><span class="combo-en">TaJaDor Eternity</span>
+        </button>
+        <button type="button" class="combo-card c-birth" data-q="假面騎士Birth" data-henshin="Birth" aria-label="搜尋假面騎士Birth" style="--pos: 50% 0%; --zoom: 1.35">
+          <img src="/logo/08-Birth.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">Birth</span><span class="combo-en">Kamen Rider</span>
+        </button>
+        <button type="button" class="combo-card c-birthx" data-q="假面騎士Birth X" data-henshin="Birth-X" aria-label="搜尋假面騎士Birth X" style="--pos: 50% 0%; --zoom: 1.35">
+          <img src="/logo/14-Birth-X.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">Birth X</span><span class="combo-en">Kamen Rider</span>
+        </button>
+        <button type="button" class="combo-card c-goda" data-q="假面騎士Goda" data-henshin="Goda" aria-label="搜尋假面騎士Goda" style="--pos: 50% 0%; --zoom: 1.35">
+          <img src="/logo/12-Goda.jpeg" alt="" loading="lazy" onerror="this.remove()" />
+          <span class="combo-name">Goda</span><span class="combo-en">Kamen Rider</span>
         </button>
       </div>
     </section>
@@ -194,6 +231,7 @@
   <script src="/bgm.js"></script>
   <script src="/cutscene.js"></script>
   <script src="/finisher.js"></script>
+  <script src="/reveal.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

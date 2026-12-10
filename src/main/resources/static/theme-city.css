@@ -86,6 +86,7 @@ body.theme-city {
   filter: drop-shadow(0 0 8px rgba(255, 197, 61, 0.9));
   opacity: 0;
   animation: burst 4.8s ease-out infinite;
+  will-change: transform, opacity;
 }
 .city-scene .f1 { top: -20px; left: 6%; }
 .city-scene .f2 { top: 10px; left: 38%; width: 160px; height: 160px; animation-delay: 1.6s; }
@@ -109,6 +110,7 @@ body.theme-city {
     radial-gradient(2px 2px at 90% 40%, #ffd23f, transparent);
   animation: drift 7s linear infinite;
   opacity: 0.8;
+  will-change: transform;
 }
 @keyframes drift { from { transform: translateY(-20px); } to { transform: translateY(40px); } }
 
@@ -138,6 +140,7 @@ body.theme-city {
   border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.75);
   animation: hover-medal 5s ease-in-out infinite;
+  will-change: transform;
 }
 .city-scene .medal::after {
   content: "";
@@ -157,12 +160,15 @@ body.theme-city {
 /* 雨與濕亮的街道 */
 .city-scene .rain {
   position: absolute;
-  inset: 0;
+  /* 比場景多出一段（上 120px、右 40px），用 transform 平移代替 background-position：
+     只在 GPU 上移動圖層，不必每一格重畫整個標題區（效能，2026-12-10） */
+  inset: -120px -40px 0 0;
   background-image: repeating-linear-gradient(105deg, rgba(180, 220, 255, 0.10) 0 1px, transparent 1px 22px);
   animation: rain 0.9s linear infinite;
   opacity: 0.6;
+  will-change: transform;
 }
-@keyframes rain { from { background-position: 0 0; } to { background-position: -40px 120px; } }
+@keyframes rain { from { transform: translate(0, 0); } to { transform: translate(-40px, 120px); } }
 .city-scene .street {
   position: absolute;
   left: 0;
@@ -233,7 +239,7 @@ body.theme-city {
   background: var(--panel-strong);
   border: 1px solid rgba(255, 42, 61, 0.5);
   box-shadow: 0 0 0 1px rgba(255, 210, 63, 0.15) inset, 0 0 30px rgba(255, 42, 61, 0.22);
-  backdrop-filter: blur(6px);
+  /* 原本有 backdrop-filter: blur(6px)：背景 94% 不透明幾乎看不出來，卻讓後面的雨每一格都要重算模糊，拿掉 */
 }
 .theme-city .search-label { color: #ffd23f; letter-spacing: 0.06em; }
 .theme-city .search-row input {
@@ -258,16 +264,22 @@ body.theme-city {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -60%;
+  left: 0;
   width: 40%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  transform: skewX(-20deg);
-  animation: sweep 3.2s ease-in-out infinite;
+  transform: translateX(-150%) skewX(-20deg);
+  animation: sweep 3.2s ease-in-out infinite; /* 用 transform 移動（改 left 會每一格重新排版） */
+  will-change: transform;
 }
-@keyframes sweep { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+@keyframes sweep { 0%, 60% { transform: translateX(-150%) skewX(-20deg); } 100% { transform: translateX(325%) skewX(-20deg); } }
 .theme-city .btn-en { display: block; font-size: 0.62rem; letter-spacing: 0.3em; opacity: 0.85; line-height: 1; margin-bottom: 2px; }
 .theme-city .search-row button:disabled { background: #4a5070; box-shadow: none; }
 .theme-city .search-help { color: #aab4d8; }
+.theme-city .budget-row label { color: #ffd77a; }
+.theme-city .budget-row select { background: #0b1030; color: #ffffff; border-color: rgba(34, 229, 255, 0.5); }
+.theme-city .budget-row select:focus-visible { outline: 2px solid #22e5ff; outline-offset: 2px; }
+.theme-city .budget-help { color: #aab4d8; }
+.theme-city .budget-warn { color: #ffc53d; }
 
 .theme-city .quick-label { color: #ffd23f; }
 .theme-city .chip {
@@ -295,7 +307,6 @@ body.theme-city {
 .theme-city .result-card {
   background: var(--panel);
   border-color: rgba(34, 229, 255, 0.2);
-  backdrop-filter: blur(4px);
 }
 .theme-city .site-link { color: #7ef0ff; }
 .theme-city .score-text { color: #5cf29a; background: rgba(46, 230, 107, 0.12); }
@@ -329,6 +340,12 @@ body.theme-city {
   box-shadow: 0 0 24px rgba(34, 229, 255, 0.25), var(--shadow-card);
 }
 .theme-city .related-answer h2 { color: #7ef0ff; }
+.theme-city .result-card.franchise-answer {
+  border: 2px solid #ffc53d;
+  background: linear-gradient(180deg, rgba(255, 197, 61, 0.14), var(--panel) 140px);
+  box-shadow: 0 0 24px rgba(255, 197, 61, 0.25), var(--shadow-card);
+}
+.theme-city .franchise-answer h2 { color: #ffd77a; }
 .theme-city .related-group h3 { color: #ffffff; }
 .theme-city .related-group h3 small, .theme-city .bridge-intro, .theme-city .best-site { color: #aab4d8; }
 .theme-city .result-card.bridge-answer {
