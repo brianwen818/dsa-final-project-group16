@@ -32,7 +32,7 @@ const Cutscene = (() => {
    */
   const CLIPS = {
     "kick.mp4": { start: 6 },
-    "punch.mp4": { start: 3, end: 13 },
+    "punch.mp4": { start: 4, end: 13 },
     "bomb.mp4": { start: 1, trimEnd: 2 },
   };
   /** 各種影片的音量倍數（影片本身的音量最大只到 1，要更大聲得經過 Web Audio）。super-kick 的影片比較小聲。 */
