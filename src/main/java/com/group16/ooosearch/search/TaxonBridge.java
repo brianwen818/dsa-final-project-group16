@@ -86,11 +86,27 @@ public class TaxonBridge {
     /** 查詢詞是動物時，回傳最近的硬幣類別；不是動物、查不到或連線失敗時回傳 empty。 */
     public Optional<Result> lookup(String term) {
         try {
-            String language = WikidataTranslator.containsCjk(term) ? "zh" : "en";
-            for (String id : search(term, language)) {
+            boolean cjk = WikidataTranslator.containsCjk(term);
+            List<String> ids = search(term, cjk ? "zh" : "en");
+            for (String id : ids) {
                 Optional<Result> found = climb(id);
                 if (found.isPresent()) {
                     return found;
+                }
+            }
+            // 中文常先找到「概念」而不是生物分類：「狗」→ Q144「犬」是家畜的概念，沒有上層分類。
+            // 改用第一個結果的英文名稱（dog）再查一次，英文搜尋會一併找到動物學上的項目
+            if (cjk && !ids.isEmpty()) {
+                String english = labels(List.of(ids.get(0)), List.of("en")).get(ids.get(0));
+                if (english != null && !english.equalsIgnoreCase(term)) {
+                    for (String id : search(english, "en")) {
+                        if (!ids.contains(id)) {
+                            Optional<Result> found = climb(id);
+                            if (found.isPresent()) {
+                                return found;
+                            }
+                        }
+                    }
                 }
             }
         } catch (IOException | RuntimeException e) {
@@ -116,11 +132,7 @@ public class TaxonBridge {
             if (depth.get(id) >= MAX_DEPTH) {
                 continue;
             }
-            List<String> parents = parents(id, "P171");
-            if (id.equals(start) && parents.isEmpty()) {
-                // 「狗」（Q144）是「家畜」的概念，沒有上層分類，但「子類別」（P279）指向動物學上的犬
-                parents = parents(id, "P279");
-            }
+            List<String> parents = parents(id);
             if (id.equals(start) && parents.isEmpty()) {
                 return Optional.empty(); // 不是生物分類（例如「股票」）
             }
@@ -141,7 +153,7 @@ public class TaxonBridge {
         for (String id = end; id != null; id = cameFrom.get(id)) {
             ids.add(0, id);
         }
-        Map<String, String> labels = labels(ids);
+        Map<String, String> labels = labels(ids, LABEL_LANGUAGES);
         List<String> names = new ArrayList<>();
         for (String id : ids) {
             names.add(labels.getOrDefault(id, id));
@@ -162,9 +174,9 @@ public class TaxonBridge {
         return ids;
     }
 
-    private List<String> parents(String id, String property) throws IOException {
-        JsonNode claims = request(API + "?action=wbgetclaims&format=json&property=" + property + "&entity=" + encode(id))
-                .path("claims").path(property);
+    private List<String> parents(String id) throws IOException {
+        JsonNode claims = request(API + "?action=wbgetclaims&format=json&property=P171&entity=" + encode(id))
+                .path("claims").path("P171");
         List<String> parents = new ArrayList<>();
         for (JsonNode claim : claims) {
             String parent = claim.path("mainsnak").path("datavalue").path("value").path("id").asString("");
@@ -175,13 +187,15 @@ public class TaxonBridge {
         return parents;
     }
 
-    private Map<String, String> labels(List<String> ids) throws IOException {
+    static final List<String> LABEL_LANGUAGES = List.of("zh-tw", "zh-hant", "zh", "en");
+
+    private Map<String, String> labels(List<String> ids, List<String> languages) throws IOException {
         JsonNode entities = request(API + "?action=wbgetentities&format=json&props=labels&languages="
-                + encode("zh-tw|zh-hant|zh|en") + "&ids=" + encode(String.join("|", ids))).path("entities");
+                + encode(String.join("|", languages)) + "&ids=" + encode(String.join("|", ids))).path("entities");
         Map<String, String> labels = new HashMap<>();
         for (String id : ids) {
             JsonNode l = entities.path(id).path("labels");
-            for (String lang : List.of("zh-tw", "zh-hant", "zh", "en")) {
+            for (String lang : languages) {
                 String v = l.path(lang).path("value").asString("");
                 if (!v.isEmpty()) {
                     labels.put(id, v);

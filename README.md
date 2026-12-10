@@ -783,9 +783,9 @@ notes/homeworks/
 | 正式版 SearchEngine、段落摘要與圖片 | 温亮達 | 11/16 | 已完成（11/05） | Proposal 2.4、2.5 節 |
 | 5 | 劉又綺、鄭年芮 | 11/19 | 網站完成（PR #3）；**尚未部署** | [stage5](notes/stage-reports/stage5-report.md) |
 | 6 | 劉又綺、鄭年芮 | 11/26 | 進行中（PR #4 草稿：ChatGPT 30/90 筆已評，Gemini、DeepSeek 待取得） | [stage6](notes/stage-reports/stage6-report.md) |
-| 任意輸入強化、UI 改版、必殺技 | — | — | 已完成（12/10） | [2026-12-10-report](notes/stage-reports/2026-12-10-report.md) |
+| 任意輸入強化、UI 改版、必殺技、惡意與無關輸入的攔截與橋接 | — | — | 已完成（12/10） | [2026-12-10-report](notes/stage-reports/2026-12-10-report.md) |
 
-全部 355 個測試通過（`./mvnw test`），其中 211 個是「隨便輸入」測試（`RobustQueryTest`）。
+全部 365 個測試通過（`./mvnw test`），其中 211 個是「隨便輸入」測試（`RobustQueryTest`）。
 
 **待處理：**
 

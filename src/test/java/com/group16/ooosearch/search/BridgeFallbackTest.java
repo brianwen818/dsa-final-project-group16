@@ -95,6 +95,21 @@ class BridgeFallbackTest {
     }
 
     @Test
+    void chineseConceptWithoutTaxonRetriesWithItsEnglishName() throws IOException {
+        // 「狗」先找到 Q144（家畜的概念，沒有上層分類）→ 用它的英文名 dog 再查 → 找到動物學上的 Q26972265
+        search("狗", "zh", "Q144");
+        parents("Q144");
+        labels("{\"entities\":{\"Q144\":{\"labels\":{\"en\":{\"value\":\"dog\"}}}}}", "Q144");
+        cache.put(TaxonBridge.API + "?action=wbgetentities&format=json&props=labels&languages=en&ids=Q144",
+                "{\"entities\":{\"Q144\":{\"labels\":{\"en\":{\"value\":\"dog\"}}}}}");
+        search("dog", "en", "Q144", "Q26972265");
+        parents("Q26972265", "Q25306");
+        labels("{\"entities\":{}}", "Q26972265", "Q25306");
+
+        assertEquals("獅虎豹組合", bridge.lookup("狗").orElseThrow().combo());
+    }
+
+    @Test
     void nonAnimalsAndFailuresGiveNothing() throws IOException {
         search("股票", "zh", "Q169489");
         parents("Q169489");                 // 沒有上層分類：不是生物
