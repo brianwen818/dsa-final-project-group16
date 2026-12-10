@@ -1,31 +1,48 @@
 /*
  * 用 resources/logo/ 的圖片裝飾網站（2026-12-10）：
- *   .hero-rider：標題區右側的塔托巴主視覺（寬螢幕才顯示），邊緣淡出融入夜景。
+ *   .brand-logo：標題 logo，取代三色硬幣圖示與「OOO」文字。
+ *   .hero::after：標題區右側的塔托巴主視覺（寬螢幕才顯示），邊緣淡出融入夜景。
  *   .combo-gallery：組合圖卡，點一下就搜尋該組合；背景是七組合並排圖 forms.jpg。
  * 圖片不進 git（版權屬東映），檔案不在時 index.html 會移除 <img>，卡片只剩代表色與名稱。
+ * 這些樣式全部放在這個檔案、不寫進主題檔（theme-*.css），換主題時不必搬。
  */
 
 /* 頁面比視窗短時，底下也是夜色，不露出白底 */
 html { background-color: #050816; }
 
-/* ---------- 主視覺 ---------- */
-.hero-rider {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  height: 100%;
-  width: auto;
-  max-width: 62%;
-  object-fit: cover;
-  object-position: 70% 0%;
-  z-index: 1; /* 在大樓、招牌、硬幣前面，標題與搜尋框（.hero-inner）後面 */
-  /* 只露出人物：以頭部和胸口為中心的橢圓，往外淡出到夜景；原圖左下角的 logo 與灰牆都淡掉 */
-  -webkit-mask-image: radial-gradient(ellipse 46% 62% at 60% 42%, #000 45%, transparent 100%);
-  mask-image: radial-gradient(ellipse 46% 62% at 60% 42%, #000 45%, transparent 100%);
-  filter: saturate(1.15) contrast(1.05) brightness(0.95);
+/* ---------- 主視覺（CSS 背景圖，不必改 index.html；圖片不在時什麼都不顯示） ---------- */
+@media (min-width: 1101px) {
+  .hero::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 62%;
+    background: url("/logo/tatoba.jpeg") 70% 0% / cover no-repeat;
+    z-index: 1; /* 在夜景前面，標題與搜尋框（.hero-inner，z-index 2）後面 */
+    pointer-events: none;
+    /* 只露出人物：以頭部和胸口為中心的橢圓，往外淡出；原圖左下角的 logo 與灰牆都淡掉 */
+    -webkit-mask-image: radial-gradient(ellipse 46% 62% at 60% 42%, #000 45%, transparent 100%);
+    mask-image: radial-gradient(ellipse 46% 62% at 60% 42%, #000 45%, transparent 100%);
+    filter: saturate(1.15) contrast(1.05) brightness(0.95);
+  }
 }
-@media (max-width: 1100px) {
-  .hero-rider { display: none; }
+
+/* ---------- 標題 logo（index.html 的 .brand-logo）：有圖片時取代三色硬幣圖示與「OOO」文字 ---------- */
+.brand:has(.brand-logo) .brand-mark,
+.brand-title:has(.brand-logo) .title-ooo { display: none; }
+.theme-city .brand-title:has(.brand-logo) { align-items: center; }
+.brand-logo {
+  display: block;
+  width: auto;
+  height: clamp(64px, 9vw, 104px);
+  max-width: 100%;
+  transform: skewX(8deg); /* 抵銷標題的斜體變形，logo 本身已經是斜的 */
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.25)) drop-shadow(0 0 18px rgba(255, 42, 61, 0.45));
+}
+@media (max-width: 640px) {
+  .brand-logo { height: 56px; }
 }
 
 /* ---------- 組合圖卡 ---------- */
