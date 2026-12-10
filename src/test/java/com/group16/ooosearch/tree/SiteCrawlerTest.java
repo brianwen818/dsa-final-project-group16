@@ -107,6 +107,38 @@ class SiteCrawlerTest {
     }
 
     @Test
+    void parallelRankerGivesSameRankingAsSequential() throws IOException {
+        List<String> roots = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            String path = "site" + i;
+            page(path, "OOO ".repeat(i % 4 + 1), "/" + path + "-child");
+            page(path + "-child", "OOO ".repeat(i % 3));
+            roots.add(SITE + path);
+        }
+
+        List<SiteResult> sequential = new RealSiteRanker(new SiteCrawler(2, 15, 5, fetcher)).rank(roots, keywords);
+        List<SiteResult> parallel = new RealSiteRanker(() -> new SiteCrawler(2, 15, 5, fetcher), 4)
+                .rank(roots, keywords);
+
+        assertEquals(sequential.size(), parallel.size());
+        for (int i = 0; i < sequential.size(); i++) {
+            assertEquals(sequential.get(i).getRootUrl(), parallel.get(i).getRootUrl());
+            assertEquals(sequential.get(i).getTotalScore(), parallel.get(i).getTotalScore(), 1e-9);
+        }
+    }
+
+    @Test
+    void parallelRankerSkipsSitesAfterTimeIsUp() throws IOException {
+        page("first", "OOO");
+        page("second", "OOO");
+
+        List<SiteResult> results = new RealSiteRanker(() -> new SiteCrawler(2, 15, 5, fetcher).stopWhen(() -> true), 4)
+                .rank(List.of(SITE + "first", SITE + "second"), keywords);
+
+        assertEquals(0, results.size());
+    }
+
+    @Test
     void unreachableRootHasNoPageResult() {
         // 連到保留網域的不存在主機，只會得到連線失敗
         WebTree tree = new SiteCrawler(2, 15, 5, new PageFetcher(cache, 0, 200))
