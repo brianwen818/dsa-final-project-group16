@@ -43,11 +43,20 @@ document.querySelectorAll(".quick-queries .chip, .combo-card").forEach((btn) => 
   btn.addEventListener("click", () => {
     const q = btn.dataset.q;
     queryInput.value = q;
-    runSearch(q);
+    runSearch(q, { henshin: btn.dataset.henshin });
   });
 });
 
-async function runSearch(rawQuery) {
+/** 查詢裡有組合名稱（例如「塔托巴」、「獅虎豹組合的能力」）時，回傳那個型態的變身影片名稱。 */
+function henshinFor(query) {
+  for (const card of document.querySelectorAll(".combo-card[data-henshin]")) {
+    const name = card.querySelector(".combo-name");
+    if (name && query.includes(name.textContent.trim())) return card.dataset.henshin;
+  }
+  return null;
+}
+
+async function runSearch(rawQuery, { henshin = null } = {}) {
   const query = (rawQuery || "").trim();
   if (!query) return;
 
@@ -59,7 +68,10 @@ async function runSearch(rawQuery) {
   expandedSection.classList.add("hidden");
   showStatus(`正在搜尋「${query}」…`, false);
   showSkeleton();
-  if (typeof Cutscene !== "undefined") Cutscene.startWaiting(query); // 等待中輪播變身影片
+  if (typeof Cutscene !== "undefined") {
+    // 等待中輪播變身影片；搜尋的是某個組合時，第一支播那個型態的變身
+    Cutscene.startWaiting(query, { form: henshin || henshinFor(query) });
+  }
 
   try {
     for (let poll = 0; poll < MAX_POLLS; poll++) {

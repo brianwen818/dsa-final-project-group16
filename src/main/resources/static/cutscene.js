@@ -1,6 +1,7 @@
 /*
  * 搜尋動畫影片（2026-12-10 新增），全螢幕播放，播放時暫停背景音樂（bgm.js）：
  *   等待中：henshin/henshin-by-form/ 隨機輪播，一支播完換下一支；不會是最近播過的 3 支（重新整理也記得）。
+ *   搜尋的是某個組合（點組合卡片，或查詢裡有組合名稱）時，第一支固定播那個型態的變身，之後才隨機。
  *   搜尋成功：等目前這支變身影片播完，接 super-kick/ 隨機一支；結果先在影片底下排好，影片一播完就看到結果。
  *   搜尋失敗：同樣等變身播完，接 bomb/ 的影片，播完再出現必殺技說明卡。
  * 一定先播完一支變身影片：結果來自快取、馬上回來時（例如 Demo 前預熱過），觀眾也看得到變身。
@@ -133,10 +134,18 @@ const Cutscene = (() => {
   }
 
   /** 挑一支最近 3 支都沒播過的變身影片（影片少於 4 支時，盡量避開最近播過的），並記下來。 */
+  let firstForm = null; // 這次搜尋第一支要播的型態，例如 "Tatoba"（對應 01-Tatoba.mp4）
+
+  /** 影片檔名去掉編號與副檔名：/cutscene/henshin/01-Tatoba.mp4 → "tatoba"。 */
+  const formOf = (src) =>
+    decodeURIComponent(src.split("/").pop()).replace(/\.\w+$/, "").replace(/^\d+[-_ ]*/, "").toLowerCase();
+
   function pickWaiting(list) {
+    const wanted = firstForm && list.find((src) => formOf(src) === firstForm.toLowerCase());
+    firstForm = null; // 只有第一支指定，之後照常隨機
     const n = Math.min(RECENT_COUNT, list.length - 1);
     const avoid = n > 0 ? recentWaiting.slice(-n) : [];
-    const src = pick(list, avoid);
+    const src = wanted || pick(list, avoid);
     recentWaiting = [...recentWaiting.filter((s) => s !== src), src].slice(-RECENT_COUNT);
     try {
       localStorage.setItem(RECENT_KEY, JSON.stringify(recentWaiting));
@@ -274,9 +283,13 @@ const Cutscene = (() => {
   });
 
   return {
-    /** 開始搜尋：隨機輪播變身影片，側欄顯示查詢詞與計時。 */
-    async startWaiting(query = "") {
+    /**
+     * 開始搜尋：隨機輪播變身影片，側欄顯示查詢詞與計時。
+     * form：第一支要播的型態（檔名去掉編號，例如 "Tatoba"、"Tajador-Eternity"）；找不到就照常隨機。
+     */
+    async startWaiting(query = "", { form = null } = {}) {
       close(true);
+      firstForm = form;
       const token = session;
       mode = "starting";
       resetPanel(query);
