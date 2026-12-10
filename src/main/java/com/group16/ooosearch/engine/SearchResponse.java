@@ -26,6 +26,13 @@ public class SearchResponse {
     private boolean partial = false;
     private String failure = null;
     private boolean hideBest = false;
+    private boolean allowOtherSeries = false;
+
+    /** 「最相關的回答」可以是只講其他假面騎士作品的段落（假面騎士備援搜尋用）。 */
+    public SearchResponse allowOtherSeries() {
+        this.allowOtherSeries = true;
+        return this;
+    }
 
     /** 不顯示「最相關的回答」（段落全部來自商品或影音頁時）。 */
     public SearchResponse withoutBestAnswers() {
@@ -112,7 +119,8 @@ public class SearchResponse {
     /**
      * 回答不出來的原因（網站會依原因放出不同的必殺技動畫）；有正常結果時為 null。
      * UNSUPPORTED_LANGUAGE：中英文以外的語言；NO_LETTERS：只有符號、emoji 或數字；
-     * TYPO：找不到結果但有「你是不是要找」；NO_RESULTS：找不到同時和查詢與 OOO 相關的段落；EMPTY：查詢是空的。
+     * TYPO：找不到結果但有「你是不是要找」；NO_RESULTS：找不到同時和查詢與 OOO 相關的段落
+     * （可能附上假面騎士備援搜尋的結果，見 {@link #getFranchise()}）；EMPTY：查詢是空的。
      */
     public String getFailure() {
         return failure;
@@ -130,7 +138,9 @@ public class SearchResponse {
         }
         List<Passage> all = new java.util.ArrayList<>();
         passages.values().forEach(all::addAll);
-        all.removeIf(p -> com.group16.ooosearch.model.SourceQuality.aboutOtherSeriesOnly(p.text()));
+        if (!allowOtherSeries) {
+            all.removeIf(p -> com.group16.ooosearch.model.SourceQuality.aboutOtherSeriesOnly(p.text()));
+        }
         // 百科類來源優先，商品與影音頁降權（見 SourceQuality）
         all.sort(java.util.Comparator.comparingDouble(com.group16.ooosearch.model.SourceQuality::weighted).reversed());
         return all.subList(0, Math.min(n, all.size()));
@@ -174,5 +184,24 @@ public class SearchResponse {
 
     public List<RelatedGroup> getRelatedGroups() {
         return relatedGroups;
+    }
+
+    private String franchiseNote = null;
+    private SearchResponse franchise = null;
+
+    /** OOO 裡找不到時，改找到的「和假面騎士（整個系列）有關」的網站：說明與那次搜尋的結果。 */
+    public SearchResponse withFranchise(String note, SearchResponse franchise) {
+        this.franchiseNote = note;
+        this.franchise = franchise;
+        return this;
+    }
+
+    public String getFranchiseNote() {
+        return franchiseNote;
+    }
+
+    /** 假面騎士備援搜尋的結果；沒有做或沒找到時為 null。 */
+    public SearchResponse getFranchise() {
+        return franchise;
     }
 }

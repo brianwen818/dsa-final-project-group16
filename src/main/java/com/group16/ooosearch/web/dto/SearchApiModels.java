@@ -11,6 +11,7 @@ public final class SearchApiModels {
     /**
      * 搜尋結果。notes：查詢怎麼被理解（多詞、部分比對、錯字、翻譯）；suggestions：「你是不是要找」；
      * highlightTerms：要螢光標示的寫法；partial：是否因時間上限而提早結束。
+     * franchiseNote / franchiseAnswers / franchiseResults：OOO 裡找不到時，改找到的和假面騎士（整個系列）有關的網站。
      */
     public record SearchResponseDto(
             String query,
@@ -27,8 +28,22 @@ public final class SearchApiModels {
             String bridgeNote,
             List<PassageDto> bridgeAnswers,
             String relatedNote,
-            List<RelatedGroupDto> relatedGroups
+            List<RelatedGroupDto> relatedGroups,
+            String franchiseNote,
+            List<PassageDto> franchiseAnswers,
+            List<SiteResultDto> franchiseResults
     ) {
+        public SearchResponseDto(String query, long elapsedMs, boolean fromCache,
+                                 List<ExpandedKeywordDto> expandedKeywords, List<SiteResultDto> results,
+                                 List<String> notes, List<String> suggestions, List<String> highlightTerms,
+                                 boolean partial, List<PassageDto> bestAnswers, String failure,
+                                 String bridgeNote, List<PassageDto> bridgeAnswers,
+                                 String relatedNote, List<RelatedGroupDto> relatedGroups) {
+            this(query, elapsedMs, fromCache, expandedKeywords, results, notes, suggestions, highlightTerms, partial,
+                    bestAnswers, failure, bridgeNote, bridgeAnswers, relatedNote, relatedGroups, null, List.of(),
+                    List.of());
+        }
+
         public SearchResponseDto(String query, long elapsedMs, boolean fromCache,
                                  List<ExpandedKeywordDto> expandedKeywords, List<SiteResultDto> results,
                                  List<String> notes, List<String> suggestions, List<String> highlightTerms,
@@ -55,7 +70,8 @@ public final class SearchApiModels {
         /** 同一份結果，標成來自快取。 */
         public SearchResponseDto fromCacheCopy() {
             return new SearchResponseDto(query, 0L, true, expandedKeywords, results, notes, suggestions,
-                    highlightTerms, partial, bestAnswers, failure, bridgeNote, bridgeAnswers, relatedNote, relatedGroups);
+                    highlightTerms, partial, bestAnswers, failure, bridgeNote, bridgeAnswers, relatedNote, relatedGroups,
+                    franchiseNote, franchiseAnswers, franchiseResults);
         }
     }
 

@@ -49,9 +49,11 @@ public class SearchController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<?> search(@RequestParam(name = "q", required = false) String query) {
+    public ResponseEntity<?> search(@RequestParam(name = "q", required = false) String query,
+                                    @RequestParam(name = "budget", required = false) Integer budgetSeconds) {
         try {
-            SearchService.Outcome outcome = searchService.searchOrWait(query, wait);
+            // budget：首頁選的搜尋時間上限（秒）；沒給時用 application.properties 的預設值
+            SearchService.Outcome outcome = searchService.searchOrWait(query, wait, budgetSeconds);
             if (outcome.isDone()) {
                 return ResponseEntity.ok(outcome.result());
             }

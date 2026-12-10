@@ -45,6 +45,9 @@ public class SearchService {
     private static final int PROGRESS_LINES = 6;
     /** 網頁最上方「最相關的回答」顯示幾段。 */
     private static final int BEST_ANSWERS = 3;
+    /** 使用者可以選的搜尋時間上限範圍（秒）。 */
+    public static final int MIN_BUDGET_SECONDS = 15;
+    public static final int MAX_BUDGET_SECONDS = 300;
     private static final Logger log = LoggerFactory.getLogger(SearchService.class);
 
     /** 搜尋結果或「還在處理」的其中一個。 */
@@ -71,13 +74,16 @@ public class SearchService {
     private final class Job {
         final String query;
         final long seq;
+        /** 這次搜尋的時間上限；null 表示用引擎原本的設定。 */
+        final Duration budget;
         final CompletableFuture<SearchResponseDto> future = new CompletableFuture<>();
         final Deque<String> progress = new ConcurrentLinkedDeque<>();
         volatile long startedAt = 0;
 
-        Job(String query, long seq) {
+        Job(String query, long seq, Duration budget) {
             this.query = query;
             this.seq = seq;
+            this.budget = budget;
         }
 
         void addProgress(String message) {
@@ -103,6 +109,8 @@ public class SearchService {
     }
 
     private final SearchEngine searchEngine;
+    /** 使用者沒有指定時的時間上限（application.properties 的 ooo.search.time-budget-seconds）；測試用建構子為 null。 */
+    private final Duration defaultBudget;
     private final Map<String, SearchResponseDto> responseCache =
             Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
                 @Override
@@ -121,13 +129,20 @@ public class SearchService {
 
     @Autowired
     public SearchService(@Value("${ooo.search.use-fake:false}") boolean useFake,
-                         @Value("${ooo.search.time-budget-seconds:150}") long timeBudgetSeconds) throws IOException {
+                         @Value("${ooo.search.time-budget-seconds:60}") long timeBudgetSeconds) throws IOException {
+        this.defaultBudget = Duration.ofSeconds(clampBudget((int) Math.min(Integer.MAX_VALUE, timeBudgetSeconds)));
         this.searchEngine = useFake ? new FakeSearchEngine()
-                : RealSearchEngine.createDefault().withTimeBudget(Duration.ofSeconds(timeBudgetSeconds));
+                : RealSearchEngine.createDefault().withTimeBudget(defaultBudget);
     }
 
     public SearchService(SearchEngine searchEngine) {
         this.searchEngine = Objects.requireNonNull(searchEngine, "searchEngine must not be null");
+        this.defaultBudget = null;
+    }
+
+    /** 把使用者指定的時間上限限制在 MIN_BUDGET_SECONDS～MAX_BUDGET_SECONDS 秒。 */
+    public static int clampBudget(int seconds) {
+        return Math.max(MIN_BUDGET_SECONDS, Math.min(MAX_BUDGET_SECONDS, seconds));
     }
 
     /** 同步搜尋：一直等到結果出來（命令列與測試用）。 */
@@ -143,6 +158,14 @@ public class SearchService {
      * @throws BusyException            排隊人數已滿
      */
     public Outcome searchOrWait(String rawQuery, Duration wait) {
+        return searchOrWait(rawQuery, wait, null);
+    }
+
+    /**
+     * 同上，budgetSeconds 是使用者在首頁選的搜尋時間上限（秒，超出範圍會被限制；null 用預設值）。
+     * 同一個查詢已經在跑時沿用那一次的上限。
+     */
+    public Outcome searchOrWait(String rawQuery, Duration wait, Integer budgetSeconds) {
         if (QueryScope.isTooLong(rawQuery)) {
             throw new TooLongException("查詢太長了，請縮短到 " + QueryScope.MAX_QUERY_LENGTH + " 個字以內");
         }
@@ -157,7 +180,8 @@ public class SearchService {
             return new Outcome(cached.fromCacheCopy(), null);
         }
 
-        Job job = jobs.computeIfAbsent(key, k -> submit(k, query));
+        Duration budget = budgetSeconds == null ? defaultBudget : Duration.ofSeconds(clampBudget(budgetSeconds));
+        Job job = jobs.computeIfAbsent(key, k -> submit(k, query, budget));
         try {
             SearchResponseDto result = wait == null ? job.future.get()
                     : job.future.get(Math.max(1, wait.toMillis()), TimeUnit.MILLISECONDS);
@@ -172,8 +196,8 @@ public class SearchService {
         }
     }
 
-    private Job submit(String key, String query) {
-        Job job = new Job(query, sequence.incrementAndGet());
+    private Job submit(String key, String query, Duration budget) {
+        Job job = new Job(query, sequence.incrementAndGet(), budget);
         job.addProgress("排隊中…");
         try {
             worker.execute(() -> run(key, job));
@@ -189,6 +213,9 @@ public class SearchService {
         try {
             if (searchEngine instanceof RealSearchEngine real) {
                 real.onProgress(job::addProgress);
+                if (job.budget != null) {
+                    real.withTimeBudget(job.budget); // 搜尋一次只跑一個（單一 worker），直接換掉引擎的上限
+                }
             }
             SearchResponse response = searchEngine.search(job.query);
             SearchResponseDto dto = mapToDto(job.query, response, System.currentTimeMillis() - job.startedAt);
@@ -283,11 +310,25 @@ public class SearchService {
             List<String> marks = new ArrayList<>(g.forms());
             related.add(new RelatedGroupDto(g.term(), g.reason(), marks, ps));
         }
+        // 假面騎士備援：OOO 裡找不到時，和假面騎士（整個系列）有關的網站與段落
+        List<PassageDto> franchiseBest = new ArrayList<>();
+        List<SiteResultDto> franchiseSites = new ArrayList<>();
+        SearchResponse franchise = response.getFranchise();
+        if (franchise != null) {
+            franchise.getBestPassages(BEST_ANSWERS).forEach(p -> franchiseBest.add(toDto(p)));
+            int rank = 1;
+            for (SiteResult site : franchise.getResults()) {
+                if (SiteResults.isScorable(site) && site.getTotalScore() > 0) {
+                    franchiseSites.add(mapSiteResult(rank++, site, franchise));
+                }
+            }
+        }
         // 攻擊字串、注入、髒話：引擎已把查詢換成「（已隱藏）」，網頁上不再顯示原字
         String shownQuery = RealSearchEngine.HIDDEN_QUERY.equals(response.getQuery()) ? response.getQuery() : query;
         return new SearchResponseDto(shownQuery, elapsedMs, false, expandedDtos, siteDtos,
                 response.getNotes(), response.getSuggestions(), response.getHighlightTerms(), response.isPartial(),
-                best, response.getFailure(), response.getBridgeNote(), bridge, response.getRelatedNote(), related);
+                best, response.getFailure(), response.getBridgeNote(), bridge, response.getRelatedNote(), related,
+                franchise == null ? null : response.getFranchiseNote(), franchiseBest, franchiseSites);
     }
 
     private SiteResultDto mapSiteResult(int rank, SiteResult site, SearchResponse response) {

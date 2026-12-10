@@ -93,13 +93,16 @@ public class RealSearchEngine implements SearchEngine {
     private List<String> extraAliases = List.of();
     /** 正在跑聯想或保底用的內部搜尋（內部搜尋不再觸發聯想與保底）。 */
     private boolean inFallback = false;
+    /** 正在做假面騎士備援搜尋（範圍是整個假面騎士系列，不是 OOO），見 franchiseSearch()。 */
+    private boolean franchiseMode = false;
     /** 「慾望」保底回答（所有無關查詢共用，算一次就記住）。 */
     private List<Passage> desireAnswers = null;
     private Consumer<String> progress = message -> { };
     private List<ExpansionRound> lastRounds = List.of();
     private Duration timeBudget = null;
-    private long deadline = Long.MAX_VALUE;
-    private boolean timeUp = false;
+    // 爬蟲執行緒（RealSiteRanker 同時爬好幾個網站）也會讀寫這兩個欄位，見 timeIsUp()
+    private volatile long deadline = Long.MAX_VALUE;
+    private volatile boolean timeUp = false;
 
     public RealSearchEngine(PageFetcher fetcher, SearchProvider google, List<SearchProvider> scopedProviders,
                             KeywordList keywords, Path synonymsFile, SemanticKeywordExpander expander) {
@@ -244,9 +247,9 @@ public class RealSearchEngine implements SearchEngine {
             }
         }
 
-        Keyword topic = QueryScope.findTopic(baseKeywords);
-        // 單一個比對不到的詞：先查類別橋接表，再查生物分類樹（動物 → 核心硬幣）
-        if (QueryScope.splitTerms(query).size() == 1 && QueryScope.analyze(query, List.of(), synonymsFile, baseKeywords)
+        Keyword topic = franchiseMode ? FRANCHISE_TOPIC : QueryScope.findTopic(baseKeywords);
+        // 單一個比對不到的詞：先查類別橋接表，再查生物分類樹（動物 → 核心硬幣）；假面騎士備援搜尋不換成 OOO 的詞
+        if (!franchiseMode && QueryScope.splitTerms(query).size() == 1 && QueryScope.analyze(query, List.of(), synonymsFile, baseKeywords)
                 .matches().get(0).kind() == QueryScope.MatchKind.NONE) {
             java.util.Optional<QueryBridge.Result> category = QueryBridge.category(query);
             if (category.isPresent()) {
@@ -286,18 +289,21 @@ public class RealSearchEngine implements SearchEngine {
         PassageRanker passageRanker = new PassageRanker(queryKeyword, terms, exclusions, topic);
 
         // 1. 候選網址
-        Set<String> urls = new LinkedHashSet<>(finder.find(query,
-                QueryScope.scopedQueries(analysis, topic, CandidateFinder.MAX_QUERY_VARIANTS)));
+        Set<String> urls = new LinkedHashSet<>(finder.find(query, QueryScope.scopedQueries(analysis, topic,
+                CandidateFinder.MAX_QUERY_VARIANTS, franchiseMode ? QueryScope.FRANCHISE : QueryScope.TOPIC)));
         progress.accept("候選網址 " + urls.size() + " 個（查詢寫法：" + queryKeyword.getForms() + "）");
 
         // 2. 建樹排名
-        KeywordList keywords = baseKeywords;
+        // 假面騎士備援搜尋：網頁只要提到假面騎士就算相關（不用 OOO 的關鍵字表）
+        KeywordList keywords = franchiseMode ? new KeywordList(List.of(FRANCHISE_TOPIC)) : baseKeywords;
         List<SiteResult> results = rank(urls, keywords, queryKeyword, terms, exclusions);
 
         // 3–4. 從段落找擴充詞，再搜尋、重新排名（最多 2 輪）
         List<Keyword> expanded = new ArrayList<>();
         List<ExpansionRound> rounds = new ArrayList<>();
-        for (int round = 1; round <= SemanticKeywordExpander.MAX_ITERATIONS; round++) {
+        // 假面騎士備援搜尋不擴充（擴充詞與再搜尋都以 OOO 為範圍），也比較快
+        int maxRounds = franchiseMode ? 0 : SemanticKeywordExpander.MAX_ITERATIONS;
+        for (int round = 1; round <= maxRounds; round++) {
             if (timeIsUp()) {
                 break;
             }
@@ -344,7 +350,7 @@ public class RealSearchEngine implements SearchEngine {
                 break;
             }
             List<Passage> top = passageRanker.topPassages(site, keywords, PassageRanker.DEFAULT_TOP, shown);
-            if (rank < IMAGE_SITES && !timeIsUp()) {
+            if (rank < IMAGE_SITES && !franchiseMode && !timeIsUp()) { // 圖片來自 OOO 的 Fandom
                 List<Passage> withImages = new ArrayList<>();
                 for (Passage passage : top) {
                     withImages.add(imageFinder.addImage(passage, keywords));
@@ -362,6 +368,9 @@ public class RealSearchEngine implements SearchEngine {
         notes.addAll(notes(analysis, translations));
         SearchResponse response = new SearchResponse(original, keywords, results, expanded, passages)
                 .withDetails(notes, analysis.suggestions(), highlightTerms(queryKeyword), timeUp);
+        if (franchiseMode) {
+            response.allowOtherSeries(); // 本來就是在找其他假面騎士作品的內容
+        }
         // 段落全部來自商品或影音頁（「書包沉重的學生」）：等於沒找到，改走聯想
         List<Passage> best = response.getBestPassages(RELATED_PASSAGES);
         boolean onlyCommerce = !best.isEmpty() && best.stream().allMatch(com.group16.ooosearch.model.SourceQuality::isCommerce);
@@ -389,12 +398,20 @@ public class RealSearchEngine implements SearchEngine {
                 response.withRelated("「" + original + "」在 OOO 的資料裡搜不到，所以" + String.join("，並", ways)
                         + "。以下是 OOO 裡和這些詞有關的內容。", related);
                 response.withFailure(null);
-            } else if (analysis.suggestions().isEmpty() && !timeUp && !inFallback && !DESIRE.equals(query)) {
-                // 最後一招：連聯想詞都接不上時，想要任何東西都是「慾望」，而慾望正是 OOO 的主題
-                List<Passage> desire = desireAnswers();
-                if (!desire.isEmpty()) {
-                    response.withBridge("你搜的「" + original + "」和 OOO 沒有直接關係。不過，想要「" + original
-                            + "」也是一種慾望，而慾望正是 OOO 的主題：貪婪與 Yummy 都是從人的慾望誕生的。", desire);
+            } else if (analysis.suggestions().isEmpty() && !timeUp && !inFallback) {
+                // 聯想詞也接不上 OOO：改找和假面騎士（整個系列）有關的網站；仍算 OOO 裡找不到（播爆炸影片）
+                progress.accept("OOO 裡找不到，改找和假面騎士有關的網站…");
+                SearchResponse franchise = franchiseSearch(query);
+                if (!franchise.getBestPassages(RELATED_PASSAGES).isEmpty()) {
+                    response.withFranchise("找不到和假面騎士OOO相關的網站，但「" + original + "」和假面騎士有關的網站如下。",
+                            franchise);
+                } else if (!DESIRE.equals(query)) {
+                    // 最後一招：連假面騎士都接不上時，想要任何東西都是「慾望」，而慾望正是 OOO 的主題
+                    List<Passage> desire = desireAnswers();
+                    if (!desire.isEmpty()) {
+                        response.withBridge("你搜的「" + original + "」和 OOO 沒有直接關係。不過，想要「" + original
+                                + "」也是一種慾望，而慾望正是 OOO 的主題：貪婪與 Yummy 都是從人的慾望誕生的。", desire);
+                    }
                 }
             }
         }
@@ -403,6 +420,11 @@ public class RealSearchEngine implements SearchEngine {
 
     /** 保底回答用的查詢。 */
     static final String DESIRE = "慾望";
+    /** 假面騎士備援搜尋的主題與計分關鍵字；權重不低於 PassageRanker.ORIGINAL_MIN_WEIGHT，提到它的段落才算數。 */
+    static final Keyword FRANCHISE_TOPIC = new Keyword(QueryScope.FRANCHISE, 3.0,
+            List.of("假面骑士", "仮面ライダー", "Kamen Rider", "幪面超人", "蒙面超人"));
+    /** 假面騎士備援搜尋的時間上限。 */
+    static final Duration FRANCHISE_BUDGET = Duration.ofSeconds(30);
 
     /** 「慾望」的最相關段落，第一次需要時搜尋一次並記住（data/cache 有網頁時約 30 秒）。 */
     /** 聯想詞最多顯示幾組。 */
@@ -566,6 +588,8 @@ public class RealSearchEngine implements SearchEngine {
         extraAliases = List.copyOf(aliases);
         boolean wasInFallback = inFallback;
         Duration budget = timeBudget;
+        long outerDeadline = deadline;
+        boolean outerTimeUp = timeUp;
         inFallback = true;
         timeBudget = null;
         try {
@@ -573,6 +597,33 @@ public class RealSearchEngine implements SearchEngine {
         } finally {
             inFallback = wasInFallback;
             timeBudget = budget;
+            // run() 會重設時間上限；還原外層搜尋的，外層後續步驟仍受原本的時間上限約束
+            deadline = outerDeadline;
+            timeUp = outerTimeUp;
+        }
+    }
+
+    /**
+     * 假面騎士備援搜尋：同一個查詢改加「假面騎士」去搜尋，網頁只要提到假面騎士（任何作品）就算相關。
+     * 不擴充、不找圖片，時間上限 FRANCHISE_BUDGET；結束後還原外層搜尋的狀態。
+     */
+    private SearchResponse franchiseSearch(String query) throws IOException {
+        boolean wasInFallback = inFallback;
+        boolean wasFranchise = franchiseMode;
+        Duration budget = timeBudget;
+        long outerDeadline = deadline;
+        boolean outerTimeUp = timeUp;
+        inFallback = true;
+        franchiseMode = true;
+        timeBudget = FRANCHISE_BUDGET;
+        try {
+            return run(query);
+        } finally {
+            inFallback = wasInFallback;
+            franchiseMode = wasFranchise;
+            timeBudget = budget;
+            deadline = outerDeadline;
+            timeUp = outerTimeUp;
         }
     }
 
@@ -589,8 +640,8 @@ public class RealSearchEngine implements SearchEngine {
         return desireAnswers;
     }
 
-    /** 超過時間上限了嗎（第一次超過時記錄下來，回應會標成不完整）。 */
-    private boolean timeIsUp() {
+    /** 超過時間上限了嗎（第一次超過時記錄下來，回應會標成不完整）。多個爬蟲執行緒會同時呼叫。 */
+    private synchronized boolean timeIsUp() {
         if (!timeUp && System.currentTimeMillis() > deadline) {
             timeUp = true;
             progress.accept("已達時間上限，改用目前抓到的網頁排名");
@@ -658,10 +709,11 @@ public class RealSearchEngine implements SearchEngine {
     private List<SiteResult> rank(Set<String> urls, KeywordList keywords, Keyword queryKeyword, List<Keyword> terms,
                                   List<Keyword> exclusions) {
         progress.accept("爬取與計分 " + urls.size() + " 個網站…");
-        QueryAwarePageScorer scorer = new QueryAwarePageScorer(queryKeyword, terms, exclusions);
-        SiteCrawler crawler = new SiteCrawler(MAX_DEPTH, MAX_PAGES_PER_TREE, MAX_CHILDREN_PER_NODE, fetcher, scorer)
-                .stopWhen(this::timeIsUp);
-        return new RealSiteRanker(crawler).rank(new ArrayList<>(urls), keywords);
+        // 同時爬好幾個網站；每個網站用新的爬蟲與計分器，執行緒之間只共用 PageFetcher（多執行緒安全）
+        return new RealSiteRanker(() -> new SiteCrawler(MAX_DEPTH, MAX_PAGES_PER_TREE, MAX_CHILDREN_PER_NODE, fetcher,
+                        new QueryAwarePageScorer(queryKeyword, terms, exclusions)).stopWhen(this::timeIsUp),
+                RealSiteRanker.DEFAULT_THREADS)
+                .rank(new ArrayList<>(urls), keywords);
     }
 
     /** 前幾名網站的相關段落，各包成一個小網頁交給 Stage 4（擴充器的介面吃 WebPage）。 */

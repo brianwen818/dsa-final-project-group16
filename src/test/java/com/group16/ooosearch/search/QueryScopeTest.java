@@ -67,6 +67,15 @@ class QueryScopeTest {
     }
 
     @Test
+    void franchiseScopeAppendsKamenRiderInstead() {
+        Keyword cat = new Keyword("貓咪", 1, List.of("貓"));
+        Keyword franchise = new Keyword(QueryScope.FRANCHISE, 3, List.of("Kamen Rider"));
+        assertEquals(List.of("貓咪 假面騎士", "貓 假面騎士"),
+                QueryScope.scopedQueries(cat, franchise, 2, QueryScope.FRANCHISE));
+        assertEquals("假面騎士電王 火車", QueryScope.scoped("假面騎士電王 火車", franchise, QueryScope.FRANCHISE));
+    }
+
+    @Test
     void foreignQueryIsSearchedByItsChineseOrJapaneseFormsFirst() {
         Keyword chat = new Keyword("chat", 1, List.of("cat", "貓", "ネコ"));
         assertEquals(List.of("貓 假面騎士OOO", "ネコ 假面騎士OOO"), QueryScope.scopedQueries(chat, topic, 2));

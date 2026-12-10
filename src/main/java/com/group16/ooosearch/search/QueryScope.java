@@ -28,6 +28,8 @@ import com.group16.ooosearch.model.KeywordList;
 public final class QueryScope {
     /** 加在查詢後面的主題名稱。 */
     public static final String TOPIC = "假面騎士OOO";
+    /** OOO 裡找不到時，改找整個假面騎士系列的網站（RealSearchEngine 的假面騎士備援）。 */
+    public static final String FRANCHISE = "假面騎士";
 
     private QueryScope() {
     }
@@ -437,12 +439,17 @@ public final class QueryScope {
      * 寫法本身已含主題的任一寫法（例如「OOO 結局」）時，原樣送出。
      */
     public static List<String> scopedQueries(Keyword query, Keyword topic, int maxVariants) {
+        return scopedQueries(query, topic, maxVariants, TOPIC);
+    }
+
+    /** 同上，加在後面的主題名稱由 suffix 指定（例如 {@link #FRANCHISE}）。 */
+    public static List<String> scopedQueries(Keyword query, Keyword topic, int maxVariants, String suffix) {
         Set<String> result = new LinkedHashSet<>();
         for (String form : searchOrder(query)) {
             if (result.size() >= maxVariants) {
                 break;
             }
-            result.add(scoped(form, topic));
+            result.add(scoped(form, topic, suffix));
         }
         return new ArrayList<>(result);
     }
@@ -452,23 +459,33 @@ public final class QueryScope {
      * （「安卡 結局」→「安酷 結局」），而不是只拿某一個詞去搜尋。
      */
     public static List<String> scopedQueries(Analysis analysis, Keyword topic, int maxVariants) {
+        return scopedQueries(analysis, topic, maxVariants, TOPIC);
+    }
+
+    /** 同上，加在後面的主題名稱由 suffix 指定（例如 {@link #FRANCHISE}）。 */
+    public static List<String> scopedQueries(Analysis analysis, Keyword topic, int maxVariants, String suffix) {
         if (analysis.terms().size() <= 1) {
-            return scopedQueries(analysis.combined(), topic, maxVariants);
+            return scopedQueries(analysis.combined(), topic, maxVariants, suffix);
         }
         Set<String> result = new LinkedHashSet<>();
-        result.add(scoped(analysis.combined().getName(), topic));
+        result.add(scoped(analysis.combined().getName(), topic, suffix));
         List<String> alternative = new ArrayList<>();
         for (Keyword term : analysis.terms()) {
             List<String> order = searchOrder(term);
             alternative.add(order.size() > 1 ? order.get(1) : order.get(0));
         }
-        result.add(scoped(String.join(" ", alternative), topic));
+        result.add(scoped(String.join(" ", alternative), topic, suffix));
         return new ArrayList<>(result).subList(0, Math.min(maxVariants, result.size()));
     }
 
     /** 單一詞加上主題名稱；已提到主題時原樣回傳。 */
     public static String scoped(String term, Keyword topic) {
-        return mentionsTopic(term, topic) ? term : term + " " + TOPIC;
+        return scoped(term, topic, TOPIC);
+    }
+
+    /** 單一詞加上 suffix（主題名稱）；已提到 topic 的任一寫法時原樣回傳。 */
+    public static String scoped(String term, Keyword topic, String suffix) {
+        return mentionsTopic(term, topic) ? term : term + " " + suffix;
     }
 
     /** 查詢是否已經提到主題（不分大小寫比對主題的所有寫法）。 */
