@@ -38,10 +38,14 @@ async function runSearch(rawQuery) {
     }
 
     const cacheHint = data.fromCache ? "（來自快取）" : `（耗時 ${(data.elapsedMs / 1000).toFixed(2)} 秒）`;
-    showStatus(`搜尋「${data.query}」共找到 ${data.results.length} 個相關網站 ${cacheHint}`, false);
+    if (data.fallback) {
+      showStatus(`在《假面騎士OOO》資料中查無「${data.query}」，以下改為一般搜尋引擎的原始結果（共 ${data.results.length} 筆）${cacheHint}`, false);
+    } else {
+      showStatus(`搜尋「${data.query}」共找到 ${data.results.length} 個相關網站 ${cacheHint}`, false);
+    }
 
     renderExpandedKeywords(data.expandedKeywords || []);
-    renderResults(data.results || [], data.query);
+    renderResults(data.results || [], data.query, Boolean(data.fallback));
   } catch (err) {
     showStatus(`無法連線至伺服器：${err.message}`, true);
   } finally {
@@ -75,10 +79,10 @@ function renderExpandedKeywords(keywords) {
   });
 }
 
-function renderResults(results, query) {
+function renderResults(results, query, isFallback) {
   resultsSection.innerHTML = "";
   if (!results.length) {
-    resultsSection.innerHTML = `<div class="result-card">找不到與「${escapeHtml(query)}」相關的 OOO 結果。</div>`;
+    resultsSection.innerHTML = `<div class="result-card">找不到與「${escapeHtml(query)}」相關的結果。</div>`;
     return;
   }
 
@@ -86,9 +90,14 @@ function renderResults(results, query) {
     const card = document.createElement("article");
     card.className = "result-card";
 
-    const scoreHtml = site.scorable
-      ? `<span class="score-text">網站總分 ${Number(site.totalScore).toFixed(2)}</span>`
-      : `<span class="score-text unratable">無法評分</span>`;
+    let scoreHtml;
+    if (isFallback) {
+      scoreHtml = `<span class="score-text">一般網頁結果</span>`;
+    } else if (site.scorable) {
+      scoreHtml = `<span class="score-text">網站總分 ${Number(site.totalScore).toFixed(2)}</span>`;
+    } else {
+      scoreHtml = `<span class="score-text unratable">無法評分</span>`;
+    }
 
     const passages = (site.passages || []).slice(0, 3);
     const passagesHtml = passages.length
@@ -106,7 +115,7 @@ function renderResults(results, query) {
           .join("、")}</div>`
       : "";
 
-    const treeHtml = site.tree
+    const treeHtml = !isFallback && site.tree
       ? `<details class="tree-details">
            <summary>展開網站樹狀結構</summary>
            <ul class="tree-ul">${renderTreeNode(site.tree)}</ul>

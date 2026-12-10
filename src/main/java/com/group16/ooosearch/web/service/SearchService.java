@@ -47,6 +47,7 @@ public class SearchService {
                     cached.query(),
                     0L,
                     true,
+                    cached.fallback(),
                     cached.expandedKeywords(),
                     cached.results()
             );
@@ -83,7 +84,7 @@ public class SearchService {
             }
         }
 
-        return new SearchResponseDto(query, elapsedMs, false, expandedDtos, siteDtos);
+        return new SearchResponseDto(query, elapsedMs, false, response.isFallback(), expandedDtos, siteDtos);
     }
 
     private SiteResultDto mapSiteResult(int rank, SiteResult site, SearchResponse response) {

@@ -12,6 +12,7 @@ public final class SearchApiModels {
             String query,
             long elapsedMs,
             boolean fromCache,
+            boolean fallback,
             List<ExpandedKeywordDto> expandedKeywords,
             List<SiteResultDto> results
     ) {}

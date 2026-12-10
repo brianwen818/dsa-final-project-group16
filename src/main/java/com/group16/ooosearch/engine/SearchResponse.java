@@ -15,6 +15,7 @@ import com.group16.ooosearch.tree.SiteResult;
  * 以及每個網站「為什麼相關」的段落摘要（2026-11-05 新增）。
  */
 public class SearchResponse {
+    private final boolean fallback;
     private final String query;
     private final KeywordList keywords;
     private final List<SiteResult> results;
@@ -28,6 +29,11 @@ public class SearchResponse {
     /** passages 的 key 是網站的根網址（{@link SiteResult#getRootUrl()}）。 */
     public SearchResponse(String query, KeywordList keywords, List<SiteResult> results, List<Keyword> expandedKeywords,
                           Map<String, List<Passage>> passages) {
+        this(query, keywords, results, expandedKeywords, passages, false);
+    }
+
+    public SearchResponse(String query, KeywordList keywords, List<SiteResult> results, List<Keyword> expandedKeywords, Map<String, List<Passage>> passages, boolean fallback) {
+        this.fallback = fallback;
         this.query = query;
         this.keywords = keywords;
         this.results = Collections.unmodifiableList(results);
@@ -62,5 +68,9 @@ public class SearchResponse {
     /** 所有網站的相關段落：根網址 → 段落。 */
     public Map<String, List<Passage>> getAllPassages() {
         return passages;
+    }
+
+    public boolean isFallback() {
+        return fallback;
     }
 }

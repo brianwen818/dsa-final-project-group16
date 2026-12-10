@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 
 import com.group16.ooosearch.fetch.PageCache;
 import com.group16.ooosearch.fetch.PageFetcher;
+import com.group16.ooosearch.fetch.TextExtractor;
 import com.group16.ooosearch.model.Keyword;
 import com.group16.ooosearch.model.KeywordList;
 import com.group16.ooosearch.model.Passage;
@@ -35,19 +36,8 @@ import com.group16.ooosearch.tree.SiteCrawler;
 import com.group16.ooosearch.tree.SiteResult;
 import com.group16.ooosearch.tree.SiteResults;
 import com.group16.ooosearch.tree.WebNode;
+import com.group16.ooosearch.tree.WebTree;
 
-/**
- * 正式版搜尋引擎：把 Stage 1–4 與段落摘要串成一次完整的搜尋。Stage 5 的網站只呼叫這個類別。
- *
- * <ol>
- *   <li>查詢限定在 OOO 範圍內，找候選網址（{@link CandidateFinder}）。</li>
- *   <li>爬子頁面建樹，單頁分數 = OOO 分數 × 查詢詞相關度（{@link QueryAwarePageScorer}），依網站總分排名。</li>
- *   <li>從前幾名網站挑出相關段落（{@link PassageRanker}），交給 Stage 4 找擴充詞（{@link SemanticKeywordExpander}）。</li>
- *   <li>用前 2 個新擴充詞再搜尋，新網址加入候選；以「OOO 關鍵字 + 擴充詞」重新計分排名。最多 2 輪。</li>
- *   <li>最終結果：去除重新導向的重複網站，前 10 名附上相關段落，前 5 名的段落再找圖片（{@link ImageFinder}）。</li>
- * </ol>
- * 已抓過的網頁都在快取中，重新計分時不必重新連線；只有新網址需要連網。
- */
 public class RealSearchEngine implements SearchEngine {
     public static final Path KEYWORDS_FILE = Path.of("data", "keywords.txt");
     public static final Path QUERY_SYNONYMS_FILE = Path.of("data", "query-synonyms.txt");
@@ -57,19 +47,18 @@ public class RealSearchEngine implements SearchEngine {
     public static final int MAX_DEPTH = 2;
     public static final int MAX_PAGES_PER_TREE = 15;
     public static final int MAX_CHILDREN_PER_NODE = 5;
-    /** 前幾名網站要附上段落；也是擴充詞的來源。 */
     public static final int PASSAGE_SITES = 10;
-    /** 前幾名網站的段落要找圖片（每張圖都可能要連到 Fandom）。 */
     public static final int IMAGE_SITES = 5;
-    /** 每輪擴充後，用前幾個新擴充詞再搜尋。 */
     public static final int NEW_TERMS_PER_ROUND = 2;
     public static final int MORE_RESULTS_PER_PROVIDER = 3;
+    public static final int FALLBACK_LIMIT = 10;
 
-    /** 一輪擴充的紀錄：新擴充詞（含權重）、相關度、再搜尋找到的新網址。 */
     public record ExpansionRound(int round, List<Keyword> terms, Map<String, Double> relevance, List<String> newUrls) {
     }
 
     private final PageFetcher fetcher;
+    private final SearchProvider googleProvider;
+    private final List<SearchProvider> rawProviders;
     private final CandidateFinder finder;
     private final KeywordList baseKeywords;
     private final Path synonymsFile;
@@ -84,12 +73,13 @@ public class RealSearchEngine implements SearchEngine {
         this(fetcher, google, scopedProviders, keywords, synonymsFile, expander, QueryTranslator.NONE);
     }
 
-    /** translator：關鍵字表與同義詞表都查不到查詢詞時，用來把外語查詢翻成中日文。 */
     public RealSearchEngine(PageFetcher fetcher, SearchProvider google, List<SearchProvider> scopedProviders,
                             KeywordList keywords, Path synonymsFile, SemanticKeywordExpander expander,
                             QueryTranslator translator) {
         this.translator = translator;
         this.fetcher = fetcher;
+        this.googleProvider = google;
+        this.rawProviders = scopedProviders == null ? List.of() : List.copyOf(scopedProviders);
         this.finder = new CandidateFinder(google, scopedProviders);
         this.baseKeywords = keywords;
         this.synonymsFile = synonymsFile;
@@ -97,7 +87,6 @@ public class RealSearchEngine implements SearchEngine {
         this.imageFinder = new ImageFinder(fetcher);
     }
 
-    /** 使用 data/ 下的檔案、網頁快取 data/cache，以及 Google 快取、中文維基、DuckDuckGo 三個來源。 */
     public static RealSearchEngine createDefault() throws IOException {
         PageFetcher fetcher = new PageFetcher(new PageCache());
         KeywordList keywords = KeywordList.fromFile(KEYWORDS_FILE);
@@ -108,13 +97,11 @@ public class RealSearchEngine implements SearchEngine {
                 new WikidataTranslator(fetcher));
     }
 
-    /** 設定進度訊息的輸出（例如 System.out::println）；預設不輸出。 */
     public RealSearchEngine onProgress(Consumer<String> progress) {
         this.progress = progress;
         return this;
     }
 
-    /** 最近一次搜尋的擴充紀錄（命令列 Demo 與報告用）。 */
     public List<ExpansionRound> getLastRounds() {
         return lastRounds;
     }
@@ -152,8 +139,8 @@ public class RealSearchEngine implements SearchEngine {
                 break;
             }
             KeywordList input = new KeywordList(keywords.toList());
-            input.add(queryKeyword); // 查詢詞也算已知詞：不會被擴充，也能當共現圖的起點
-            expander.expand(passagePages, input, crawledPages(results)); // DF 以所有爬到的網頁計算
+            input.add(queryKeyword);
+            expander.expand(passagePages, input, crawledPages(results));
             List<Keyword> newTerms = new ArrayList<>(expander.getLastExpandedKeywords());
             if (newTerms.isEmpty()) {
                 break;
@@ -182,7 +169,7 @@ public class RealSearchEngine implements SearchEngine {
         // 5. 最終結果、段落與圖片
         results = SiteResults.sortScorableFirst(SiteResults.dropRedirectDuplicates(results));
         Map<String, List<Passage>> passages = new LinkedHashMap<>();
-        Set<String> shown = new HashSet<>(); // 跨網站去重：前面網站已顯示的段落，後面不再重複
+        Set<String> shown = new HashSet<>();
         int rank = 0;
         for (SiteResult site : results) {
             if (!hasScore(site) || rank >= PASSAGE_SITES) {
@@ -199,14 +186,66 @@ public class RealSearchEngine implements SearchEngine {
             passages.put(site.getRootUrl(), top);
             rank++;
         }
+
+        // 6. 若完全搜不到 OOO 相關結果（無可評分網站或完全沒有出現查詢詞的段落），改回傳原始瀏覽器搜尋結果
+        boolean noScorableSite = results.stream().noneMatch(RealSearchEngine::hasScore);
+        boolean noMatchingPassage = passages.values().stream().allMatch(List::isEmpty);
+        if (noScorableSite || noMatchingPassage) {
+            progress.accept("OOO 資料中查無「" + query + "」，改用一般搜尋引擎原始結果…");
+            return fallbackRawSearch(query, keywords, expanded);
+        }
+
         progress.accept("完成：" + results.size() + " 個網站，擴充詞 " + names(expanded));
-        return new SearchResponse(query, keywords, results, expanded, passages);
+        return new SearchResponse(query, keywords, results, expanded, passages, false);
     }
 
-    /**
-     * 關鍵字表與同義詞表都查不到查詢詞時（沒有其他寫法），才用 translator 翻譯。
-     * 翻譯失敗（例如沒有網路）不中斷搜尋，只用原查詢。
-     */
+    /** 搜不到 OOO 相關內容時，改用不加「假面騎士OOO」的原始查詢取回一般搜尋結果。 */
+    private SearchResponse fallbackRawSearch(String query, KeywordList keywords, List<Keyword> expanded) {
+        Set<String> rawUrls = new LinkedHashSet<>();
+        if (googleProvider != null) {
+            rawUrls.addAll(googleProvider.search(query, FALLBACK_LIMIT));
+        }
+        if (rawUrls.size() < FALLBACK_LIMIT) {
+            for (SearchProvider provider : rawProviders) {
+                if (provider instanceof DuckDuckGoProvider) {
+                    rawUrls.addAll(provider.search(query, FALLBACK_LIMIT - rawUrls.size()));
+                }
+            }
+        }
+
+        List<SiteResult> fallbackResults = new ArrayList<>();
+        Map<String, List<Passage>> fallbackPassages = new LinkedHashMap<>();
+
+        for (String url : rawUrls) {
+            WebPage page;
+            try {
+                page = fetcher.fetch(url);
+            } catch (IOException | RuntimeException e) {
+                page = new WebPage(url, url, "");
+            }
+            WebTree tree = new WebTree(page);
+            fallbackResults.add(new SiteResult(url, 0.0, tree));
+
+            String plain = new TextExtractor().extract(page.getHtml()).strip();
+            if (!plain.isEmpty()) {
+                String snippet = plain.length() > 160 ? plain.substring(0, 160) + "…" : plain;
+                fallbackPassages.put(url, List.of(new Passage(
+                        snippet,
+                        List.of("一般網頁搜尋結果"),
+                        url,
+                        url,
+                        page.getTitle(),
+                        0.0,
+                        0,
+                        List.of("一般搜尋"),
+                        null, null, null, null
+                )));
+            }
+        }
+        progress.accept("一般搜尋完成：共 " + fallbackResults.size() + " 個原始網頁結果");
+        return new SearchResponse(query, keywords, fallbackResults, expanded, fallbackPassages, true);
+    }
+
     private List<String> translate(String query) throws IOException {
         if (!QueryScope.queryKeyword(query, synonymsFile, baseKeywords).getAliases().isEmpty()) {
             return List.of();
@@ -230,7 +269,6 @@ public class RealSearchEngine implements SearchEngine {
         return new RealSiteRanker(crawler).rank(new ArrayList<>(urls), keywords);
     }
 
-    /** 前幾名網站的相關段落，各包成一個小網頁交給 Stage 4（擴充器的介面吃 WebPage）。 */
     private static List<WebPage> passagePages(List<SiteResult> results, KeywordList keywords, PassageRanker ranker) {
         List<WebPage> pages = new ArrayList<>();
         Set<String> shown = new HashSet<>();
@@ -247,7 +285,6 @@ public class RealSearchEngine implements SearchEngine {
         return pages;
     }
 
-    /** 所有爬到的網頁（同一網址只算一次），當作 Stage 4 計算 DF 的背景語料。 */
     private static List<WebPage> crawledPages(List<SiteResult> results) {
         Map<String, WebPage> pages = new LinkedHashMap<>();
         for (SiteResult site : results) {
@@ -265,7 +302,6 @@ public class RealSearchEngine implements SearchEngine {
         }
     }
 
-    /** 0 分的網站（例如只講貓、沒提到 OOO）沒有值得說明的段落。 */
     private static boolean hasScore(SiteResult site) {
         return SiteResults.isScorable(site) && site.getTotalScore() > 0;
     }
