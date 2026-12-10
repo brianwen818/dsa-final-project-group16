@@ -25,6 +25,13 @@ public class SearchResponse {
     private List<String> highlightTerms = List.of();
     private boolean partial = false;
     private String failure = null;
+    private boolean hideBest = false;
+
+    /** 不顯示「最相關的回答」（段落全部來自商品或影音頁時）。 */
+    public SearchResponse withoutBestAnswers() {
+        this.hideBest = true;
+        return this;
+    }
 
     public SearchResponse(String query, KeywordList keywords, List<SiteResult> results, List<Keyword> expandedKeywords) {
         this(query, keywords, results, expandedKeywords, Map.of());
@@ -118,9 +125,14 @@ public class SearchResponse {
 
     /** 所有網站中分數最高的 n 個段落（網頁上「最相關的回答」），由高到低。 */
     public List<Passage> getBestPassages(int n) {
+        if (hideBest) {
+            return List.of();
+        }
         List<Passage> all = new java.util.ArrayList<>();
         passages.values().forEach(all::addAll);
-        all.sort(java.util.Comparator.comparingDouble(Passage::score).reversed());
+        all.removeIf(p -> com.group16.ooosearch.model.SourceQuality.aboutOtherSeriesOnly(p.text()));
+        // 百科類來源優先，商品與影音頁降權（見 SourceQuality）
+        all.sort(java.util.Comparator.comparingDouble(com.group16.ooosearch.model.SourceQuality::weighted).reversed());
         return all.subList(0, Math.min(n, all.size()));
     }
 

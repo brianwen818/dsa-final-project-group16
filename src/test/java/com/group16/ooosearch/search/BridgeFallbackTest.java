@@ -41,7 +41,8 @@ class BridgeFallbackTest {
     private void search(String term, String lang, String... ids) throws IOException {
         StringBuilder results = new StringBuilder();
         for (String id : ids) {
-            results.append(results.length() == 0 ? "" : ",").append("{\"id\":\"").append(id).append("\"}");
+            results.append(results.length() == 0 ? "" : ",").append("{\"id\":\"").append(id)
+                    .append("\",\"match\":{\"text\":\"").append(term).append("\"}}");
         }
         cache.put(TaxonBridge.API + "?action=wbsearchentities&format=json&type=item&limit=" + TaxonBridge.CANDIDATES
                 + "&language=" + lang + "&uselang=" + lang + "&search=" + URLEncoder.encode(term, StandardCharsets.UTF_8),
@@ -56,6 +57,11 @@ class BridgeFallbackTest {
         }
         cache.put(TaxonBridge.API + "?action=wbgetclaims&format=json&property=P171&entity=" + id,
                 "{\"claims\":{\"P171\":[" + claims + "]}}");
+    }
+
+    /** 起點沒有上層分類時會改查「子類別」（P279）；測試中給空的回應，避免連網。 */
+    private void noSubclass(String id) throws IOException {
+        cache.put(TaxonBridge.API + "?action=wbgetclaims&format=json&property=P279&entity=" + id, "{\"claims\":{}}");
     }
 
     private void labels(String json, String... ids) throws IOException {
@@ -99,6 +105,7 @@ class BridgeFallbackTest {
         // 「狗」先找到 Q144（家畜的概念，沒有上層分類）→ 用它的英文名 dog 再查 → 找到動物學上的 Q26972265
         search("狗", "zh", "Q144");
         parents("Q144");
+        noSubclass("Q144");
         labels("{\"entities\":{\"Q144\":{\"labels\":{\"en\":{\"value\":\"dog\"}}}}}", "Q144");
         cache.put(TaxonBridge.API + "?action=wbgetentities&format=json&props=labels&languages=en&ids=Q144",
                 "{\"entities\":{\"Q144\":{\"labels\":{\"en\":{\"value\":\"dog\"}}}}}");
@@ -110,9 +117,33 @@ class BridgeFallbackTest {
     }
 
     @Test
+    void commonNameItemsFollowSubclassToTheTaxon() throws IOException {
+        // 「蟑螂」是俗名項目：沒有上層分類，但子類別指向蜚蠊目 → … → 昆蟲綱
+        search("蟑螂", "zh", "Q1");
+        parents("Q1");
+        cache.put(TaxonBridge.API + "?action=wbgetclaims&format=json&property=P279&entity=Q1",
+                "{\"claims\":{\"P279\":[{\"rank\":\"normal\",\"mainsnak\":{\"datavalue\":{\"value\":{\"id\":\"Q2\"}}}}]}}");
+        parents("Q2", "Q1390");
+        labels("{\"entities\":{}}", "Q1", "Q2", "Q1390");
+
+        assertEquals("鍬螳蝗組合", bridge.lookup("蟑螂").orElseThrow().combo());
+    }
+
+    @Test
+    void fuzzySearchMatchesAreIgnored() throws IOException {
+        // 搜尋「furniture」時 Wikidata 會模糊比對到昆蟲「furniture beetle」，不能因此把家具接到昆蟲系
+        cache.put(TaxonBridge.API + "?action=wbsearchentities&format=json&type=item&limit=" + TaxonBridge.CANDIDATES
+                + "&language=en&uselang=en&search=furniture",
+                "{\"search\":[{\"id\":\"Q7\",\"match\":{\"text\":\"furniture beetle\"}}]}");
+        parents("Q7", "Q1390");
+        assertFalse(bridge.lookup("furniture").isPresent());
+    }
+
+    @Test
     void nonAnimalsAndFailuresGiveNothing() throws IOException {
         search("股票", "zh", "Q169489");
         parents("Q169489");                 // 沒有上層分類：不是生物
+        noSubclass("Q169489");
         assertFalse(bridge.lookup("股票").isPresent());
         assertFalse(bridge.lookup("沒有快取也沒有網路").isPresent()); // 連線失敗不丟例外
     }

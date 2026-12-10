@@ -132,7 +132,11 @@ public class TaxonBridge {
             if (depth.get(id) >= MAX_DEPTH) {
                 continue;
             }
-            List<String> parents = parents(id);
+            List<String> parents = parents(id, "P171");
+            if (id.equals(start) && parents.isEmpty()) {
+                // 俗名項目（「蟑螂」）沒有上層分類，但「子類別」（P279）指向分類（蜚蠊目）；不是生物的詞這裡也是空的
+                parents = parents(id, "P279");
+            }
             if (id.equals(start) && parents.isEmpty()) {
                 return Optional.empty(); // 不是生物分類（例如「股票」）
             }
@@ -164,19 +168,26 @@ public class TaxonBridge {
     private List<String> search(String term, String language) throws IOException {
         JsonNode results = request(API + "?action=wbsearchentities&format=json&type=item&limit=" + CANDIDATES
                 + "&language=" + language + "&uselang=" + language + "&search=" + encode(term)).path("search");
+        // 只收名稱或別名完全相同的結果：搜尋會模糊比對，「furniture」會找到昆蟲「furniture beetle」
         List<String> ids = new ArrayList<>();
+        String t = fold(term);
         for (JsonNode r : results) {
             String id = r.path("id").asString("");
-            if (!id.isEmpty()) {
+            String matched = fold(r.path("match").path("text").asString(r.path("label").asString("")));
+            if (!id.isEmpty() && matched.equals(t)) {
                 ids.add(id);
             }
         }
         return ids;
     }
 
-    private List<String> parents(String id) throws IOException {
-        JsonNode claims = request(API + "?action=wbgetclaims&format=json&property=P171&entity=" + encode(id))
-                .path("claims").path("P171");
+    private static String fold(String s) {
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).toLowerCase(java.util.Locale.ROOT).strip();
+    }
+
+    private List<String> parents(String id, String property) throws IOException {
+        JsonNode claims = request(API + "?action=wbgetclaims&format=json&property=" + property + "&entity=" + encode(id))
+                .path("claims").path(property);
         List<String> parents = new ArrayList<>();
         for (JsonNode claim : claims) {
             String parent = claim.path("mainsnak").path("datavalue").path("value").path("id").asString("");

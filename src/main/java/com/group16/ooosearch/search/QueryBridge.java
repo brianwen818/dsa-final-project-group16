@@ -119,6 +119,12 @@ public final class QueryBridge {
                 "醫生", "外科", "外科醫生", "醫院", "doctor", "surgeon", "hospital");
     }
 
+    /** 類別表中某個詞的說明（例如「主角們打工、聚在一起的地方是多國料理店」）；不在表中時回傳空字串。 */
+    public static String categoryReason(String word) {
+        Category c = CATEGORIES.get(word.strip().toLowerCase(java.util.Locale.ROOT));
+        return c == null ? "" : c.reason();
+    }
+
     /** 類別橋接：查詢（整句）在表中時，回傳要改搜的 OOO 概念與說明。 */
     public static java.util.Optional<Result> category(String query) {
         Category c = CATEGORIES.get(query.strip().toLowerCase(java.util.Locale.ROOT));

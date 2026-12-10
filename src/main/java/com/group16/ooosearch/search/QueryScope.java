@@ -373,7 +373,7 @@ public final class QueryScope {
 
     /**
      * 英文的錯字通常開頭字母是對的，長度也差不多；不檢查的話「ignore」會因為和「dinosaur」有 4 個字母依序相同
-     * 而被建議成「恐龍」。中文不受這條限制。
+     * 而被建議成「恐龍」。中文 3 個字以內的詞也要開頭相同（否則「資結」會因為「結」被建議成「結局」）。
      */
     /** 英文建議的相似度門檻（中文用 {@link SpellingSuggester#SUGGEST_THRESHOLD} 0.5）。 */
     static final double LATIN_SUGGEST_THRESHOLD = 0.65;
@@ -386,9 +386,13 @@ public final class QueryScope {
     private static boolean plausibleLatinTypo(String term, String form) {
         String t = fold(term);
         String f = fold(form);
-        if (t.isEmpty() || f.isEmpty() || !Character.isLetter(t.charAt(0))
-                || Character.UnicodeScript.of(t.codePointAt(0)) != Character.UnicodeScript.LATIN) {
+        if (t.isEmpty() || f.isEmpty()) {
             return true;
+        }
+        if (!Character.isLetter(t.charAt(0))
+                || Character.UnicodeScript.of(t.codePointAt(0)) != Character.UnicodeScript.LATIN) {
+            // 中文：短詞只有一個字相同時，那個字要在開頭（烏伐 → 烏霸 可以；資結 → 結局 不行）
+            return t.codePointCount(0, t.length()) > 3 || t.codePointAt(0) == f.codePointAt(0);
         }
         int lt = t.length();
         int lf = f.length();

@@ -177,6 +177,9 @@ public class RealSearchEngine implements SearchEngine {
     }
 
     private SearchResponse run(String original) throws IOException {
+        if (!inFallback) {
+            searchStart = System.currentTimeMillis();
+        }
         deadline = timeBudget == null ? Long.MAX_VALUE : System.currentTimeMillis() + timeBudget.toMillis();
         timeUp = false;
 
@@ -358,7 +361,13 @@ public class RealSearchEngine implements SearchEngine {
         notes.addAll(notes(analysis, translations));
         SearchResponse response = new SearchResponse(original, keywords, results, expanded, passages)
                 .withDetails(notes, analysis.suggestions(), highlightTerms(queryKeyword), timeUp);
-        if (response.getBestPassages(1).isEmpty()) {
+        // 段落全部來自商品或影音頁（「書包沉重的學生」）：等於沒找到，改走聯想
+        List<Passage> best = response.getBestPassages(RELATED_PASSAGES);
+        boolean onlyCommerce = !best.isEmpty() && best.stream().allMatch(com.group16.ooosearch.model.SourceQuality::isCommerce);
+        if (best.isEmpty() || (onlyCommerce && !inFallback)) {
+            if (onlyCommerce && !inFallback) {
+                response.withoutBestAnswers();
+            }
             response.withFailure(analysis.suggestions().isEmpty() ? "NO_RESULTS" : "TYPO");
             List<SearchResponse.RelatedGroup> related = analysis.suggestions().isEmpty() && !timeUp && !inFallback
                     ? relatedAnswers(query, results, keywords, topic) : List.of();
@@ -391,6 +400,10 @@ public class RealSearchEngine implements SearchEngine {
     static final int RELATED_PASSAGES = 3;
     /** 已爬到的網頁沒有聯想詞時，最多拿幾個聯想詞重新搜尋（每次約 30～80 秒）。 */
     static final int NESTED_SEARCHES = 2;
+    /** 整次搜尋超過這個時間就不再重搜聯想詞（實測重搜兩次會讓便利商店、桌子花到 120～140 秒）。 */
+    static final long NESTED_DEADLINE_MILLIS = 90_000;
+    /** 這次（最外層）搜尋開始的時間。 */
+    private long searchStart = 0;
 
     /**
      * 搜不到時的聯想（2026-12-10）：用 {@link RelatedTerms} 找出大家會聯想到的詞（Taylor Swift → 歌手、美國），
@@ -402,9 +415,24 @@ public class RealSearchEngine implements SearchEngine {
         if (relatedTerms == null) {
             return List.of();
         }
-        List<RelatedTerms.Term> terms = relatedTerms.lookup(query);
+        List<RelatedTerms.Term> terms = new ArrayList<>(relatedTerms.lookup(query));
         if (terms.isEmpty()) {
             return List.of();
+        }
+        // 聯想詞也查類別橋接表：雞肉 → 聯想到「食物」→ 表中「食物」對到多國料理店（劇中的對應比聯想詞本身更準）
+        for (int i = terms.size() - 1; i >= 0; i--) {
+            RelatedTerms.Term term = terms.get(i);
+            for (String form : term.forms()) {
+                java.util.Optional<QueryBridge.Result> category = QueryBridge.category(form);
+                if (category.isPresent()) {
+                    String target = category.get().query();
+                    List<String> forms = new ArrayList<>(QueryScope.analyze(target, List.of(), synonymsFile, baseKeywords)
+                            .combined().getForms());
+                    terms.add(0, new RelatedTerms.Term(target, forms,
+                            term.reason() + "；" + QueryBridge.categoryReason(form)));
+                    break;
+                }
+            }
         }
         List<String> labels = new ArrayList<>();
         terms.forEach(t -> labels.add(t.label()));
@@ -423,7 +451,7 @@ public class RealSearchEngine implements SearchEngine {
                     found.addAll(ranker.topPassages(site, keywords, RELATED_PASSAGES, shown));
                 }
             }
-            found.sort(java.util.Comparator.comparingDouble(Passage::score).reversed());
+            found.sort(java.util.Comparator.comparingDouble(com.group16.ooosearch.model.SourceQuality::weighted).reversed());
             if (!found.isEmpty()) {
                 groups.add(new SearchResponse.RelatedGroup(term.label(), term.reason(), term.forms(),
                         List.copyOf(found.subList(0, Math.min(RELATED_PASSAGES, found.size())))));
@@ -438,8 +466,14 @@ public class RealSearchEngine implements SearchEngine {
             List<RelatedTerms.Term> byGenerality = new ArrayList<>(terms);
             byGenerality.sort(java.util.Comparator.comparingInt(t -> t.label().codePointCount(0, t.label().length())));
             for (RelatedTerms.Term term : byGenerality.subList(0, Math.min(NESTED_SEARCHES, byGenerality.size()))) {
+                if (System.currentTimeMillis() - searchStart > NESTED_DEADLINE_MILLIS) {
+                    progress.accept("已經搜尋超過 " + NESTED_DEADLINE_MILLIS / 1000 + " 秒，不再重搜聯想詞");
+                    break;
+                }
                 progress.accept("已爬到的網頁沒有聯想詞，改搜尋「" + term.label() + "」…");
-                List<Passage> best = nestedSearch(term.label(), term.forms()).getBestPassages(RELATED_PASSAGES);
+                List<Passage> best = new ArrayList<>(
+                        nestedSearch(term.label(), term.forms()).getBestPassages(RELATED_PASSAGES));
+                best.removeIf(p -> !containsAny(p.text(), term.forms())); // 段落一定要真的提到聯想詞
                 if (!best.isEmpty()) {
                     groups.add(new SearchResponse.RelatedGroup(term.label(), term.reason(), term.forms(), best));
                     break;
@@ -447,6 +481,11 @@ public class RealSearchEngine implements SearchEngine {
             }
         }
         return groups;
+    }
+
+    private static boolean containsAny(String text, List<String> forms) {
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+        return forms.stream().anyMatch(f -> t.contains(f.toLowerCase(java.util.Locale.ROOT)));
     }
 
     /** 搜尋保底或聯想用的查詢：不再觸發聯想與保底（避免無限遞迴），也不受這次查詢剩餘時間影響。 */

@@ -53,7 +53,8 @@ public class RelatedTerms {
     /** 太籠統、不適合當聯想詞的項目：人類、個人、實體、物件、概念、維基頁面類型等。 */
     static final Set<String> TOO_GENERIC = Set.of("Q5", "Q215627", "Q35120", "Q488383", "Q151885", "Q4167410",
             "Q4167836", "Q11266439", "Q13442814", "Q17442446", "Q1047113", "Q16889133", "Q223557", "Q7184903",
-            "Q99527517", "Q24017414", "Q15621286", "Q1190554");
+            "Q99527517", "Q24017414", "Q15621286", "Q1190554",
+            "Q55983715"); // 生物特定俗名（蟑螂「是一種」）
     /**
      * 網頁上的常用寫法，但 Wikidata 沒有或只是 2 個字的別名（別名至少 3 個字的規則會把它們濾掉）：
      * 臺灣的名稱是「中華民國」，網頁上卻多半寫「台灣」；職業在演職員表上寫成動作（演唱、飾演）。
@@ -93,8 +94,51 @@ public class RelatedTerms {
         this.fetcher = fetcher;
     }
 
-    /** 查詢詞的聯想詞，依重要性排序；查不到時回傳空清單。 */
+    /**
+     * 台灣常見的縮寫（Wikidata 查不到縮寫）：先換成全名再查。只收意思明確的，
+     * 「政大」「資管」Wikidata 本身查得到，不必列。
+     */
+    static final Map<String, String> ABBREVIATIONS = Map.ofEntries(
+            Map.entry("資結", "資料結構"), Map.entry("資工", "資訊工程"), Map.entry("資科", "資訊科學"),
+            Map.entry("離散", "離散數學"), Map.entry("線代", "線性代數"), Map.entry("微積", "微積分"),
+            Map.entry("計概", "計算機概論"), Map.entry("超商", "便利商店"), Map.entry("手搖", "手搖飲"));
+
+    private static final com.huaban.analysis.jieba.JiebaSegmenter JIEBA = new com.huaban.analysis.jieba.JiebaSegmenter();
+
+    /**
+     * 查詢詞的聯想詞，依重要性排序；查不到時回傳空清單。
+     * 整個詞查不到時（「雞肉本家」「氣墊粉餅」），用 jieba 切開，由後往前試每個 2 個字以上的部分
+     * （中文的複合詞通常最後一個詞是主體：氣墊「粉餅」、上「廁所」；店名「雞肉本家」則靠前面的「雞肉」）。
+     */
     public List<Term> lookup(String query) {
+        String q = ABBREVIATIONS.getOrDefault(query.strip(), query.strip());
+        List<Term> terms = lookupWhole(q, query.strip());
+        if (!terms.isEmpty() || !WikidataTranslator.containsCjk(q)) {
+            return terms;
+        }
+        List<String> parts = new ArrayList<>();
+        for (String token : JIEBA.sentenceProcess(q)) {
+            String t = token.strip();
+            if (t.codePointCount(0, t.length()) >= 2 && !t.equals(q)) {
+                parts.add(t);
+            }
+        }
+        // 每個部分都試，合併結果（「氣墊粉餅」的主體在後面；店名「雞肉本家」有意義的部分在前面），由搜尋引擎在 OOO 網頁中挑得到的
+        java.util.Collections.reverse(parts);
+        List<Term> merged = new ArrayList<>();
+        Set<String> labels = new LinkedHashSet<>();
+        for (String part : parts) {
+            for (Term t : lookupWhole(part, query.strip())) {
+                if (merged.size() < MAX_TERMS && labels.add(t.label())) {
+                    merged.add(t);
+                }
+            }
+        }
+        return merged;
+    }
+
+    /** 查一個詞；subjectName 是說明中顯示的主詞（使用者原本輸入的詞）。 */
+    private List<Term> lookupWhole(String query, String subjectName) {
         try {
             String language = WikidataTranslator.containsCjk(query) ? "zh" : "en";
             for (String id : search(query, language)) {
@@ -107,7 +151,11 @@ public class RelatedTerms {
                 if (values.isEmpty()) {
                     return List.of();
                 }
-                return terms(values, label(claims.path("labels"), query));
+                String subject = label(claims.path("labels"), query);
+                if (!subjectName.equals(query)) {
+                    subject = subjectName + "（" + subject + "）"; // 例如「雞肉本家（雞肉）」
+                }
+                return terms(values, subject, query);
             }
         } catch (IOException | RuntimeException e) {
             System.err.println("RelatedTerms 查詢失敗：" + e.getMessage());
@@ -141,7 +189,7 @@ public class RelatedTerms {
         return values;
     }
 
-    private List<Term> terms(List<String[]> values, String subject) throws IOException {
+    private List<Term> terms(List<String[]> values, String subject, String query) throws IOException {
         List<String> ids = new ArrayList<>();
         for (String[] v : values) {
             ids.add(v[1]);
@@ -178,6 +226,13 @@ public class RelatedTerms {
             if (META.matcher(label).find()) {
                 continue; // 「食品種類」「運動類型」只是分類方式，不是大家會想到的詞
             }
+            if (forms.stream().anyMatch(f -> f.equalsIgnoreCase(query))) {
+                continue; // 查詢詞自己的另一種寫法（「書包」→「书包」）不是聯想
+            }
+            String head = headNoun(label);
+            if (head != null) {
+                forms.add(head); // 「國立大學」也比對「大學」、「資訊科技」也比對「科技」
+            }
             if (labels.add(label)) {
                 terms.add(new Term(label, new ArrayList<>(forms), subject + " " + PROPERTIES.get(v[0]) + "「" + label + "」"));
             }
@@ -186,6 +241,24 @@ public class RelatedTerms {
             }
         }
         return terms;
+    }
+
+    /**
+     * 長的中文名稱的主體詞：jieba 切開後的最後一個 2 個字以上的詞（國立大學 → 大學、研究型大學 → 大學）。
+     * 名稱本身不到 4 個字、或切不出來時回傳 null。
+     */
+    static String headNoun(String label) {
+        if (!WikidataTranslator.containsCjk(label) || label.codePointCount(0, label.length()) < 4) {
+            return null;
+        }
+        List<String> tokens = JIEBA.sentenceProcess(label);
+        for (int i = tokens.size() - 1; i >= 0; i--) {
+            String t = tokens.get(i).strip();
+            if (t.codePointCount(0, t.length()) >= 2 && WikidataTranslator.containsCjk(t)) {
+                return t.equals(label) ? null : t;
+            }
+        }
+        return null;
     }
 
     /** 「○○類型」「○○種類」這類只描述分類方式的項目。 */
@@ -200,17 +273,27 @@ public class RelatedTerms {
         return WikidataTranslator.containsCjk(alias) ? n >= 3 : n >= 5;
     }
 
+    /**
+     * Wikidata 的搜尋會模糊比對（「雞肉本家」會找到漫畫「本家之嫁」、「氣墊粉餅」會找到「氣墊船」），
+     * 所以只收名稱或別名和查詢詞完全相同（不分大小寫、全形半形）的結果。
+     */
     private List<String> search(String query, String language) throws IOException {
         JsonNode results = request(API + "?action=wbsearchentities&format=json&type=item&limit=3&language=" + language
                 + "&uselang=" + language + "&search=" + encode(query)).path("search");
         List<String> ids = new ArrayList<>();
+        String q = fold(query);
         for (JsonNode r : results) {
             String id = r.path("id").asString("");
-            if (!id.isEmpty()) {
+            String matched = fold(r.path("match").path("text").asString(r.path("label").asString("")));
+            if (!id.isEmpty() && matched.equals(q)) {
                 ids.add(id);
             }
         }
         return ids;
+    }
+
+    private static String fold(String s) {
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).toLowerCase(java.util.Locale.ROOT).strip();
     }
 
     private static String label(JsonNode labels, String fallback) {

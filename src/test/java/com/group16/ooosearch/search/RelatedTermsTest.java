@@ -49,7 +49,7 @@ class RelatedTermsTest {
     /** 「歌姬」→ Q1：是一種 人類（太籠統，略過）、職業 歌手 Q2、國籍 日本 Q3、職業 Q4（只有英文名，略過）、類型 Q5（「音樂類型」，略過）。 */
     private void fakeWikidata(String query) throws IOException {
         cache.put(API + "?action=wbsearchentities&format=json&type=item&limit=3&language=zh&uselang=zh&search=" + enc(query),
-                "{\"search\":[{\"id\":\"Q1\"}]}");
+                "{\"search\":[{\"id\":\"Q1\",\"match\":{\"text\":\"" + query + "\"}}]}");
         cache.put(API + "?action=wbgetentities&format=json&props=claims|labels&languages=" + enc("zh-tw|zh-hant|zh|en")
                 + "&ids=Q1", "{\"entities\":{\"Q1\":{\"labels\":{\"zh-tw\":{\"value\":\"歌姬\"}},\"claims\":{"
                 + "\"P31\":[" + claim("Q5") + "],\"P106\":[" + claim("Q2") + "," + claim("Q4") + "],"
