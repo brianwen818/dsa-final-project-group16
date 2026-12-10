@@ -141,4 +141,26 @@ public class SearchResponse {
     public List<Passage> getBridgePassages() {
         return bridgePassages;
     }
+
+    /** 一組聯想結果：聯想詞、為什麼想到它（例如「泰勒絲 職業「歌手」」）、所有寫法、OOO 裡的相關段落。 */
+    public record RelatedGroup(String term, String reason, List<String> forms, List<Passage> passages) {
+    }
+
+    private String relatedNote = null;
+    private List<RelatedGroup> relatedGroups = List.of();
+
+    /** 搜不到時，改從聯想詞找到的內容。 */
+    public SearchResponse withRelated(String note, List<RelatedGroup> groups) {
+        this.relatedNote = note;
+        this.relatedGroups = List.copyOf(groups);
+        return this;
+    }
+
+    public String getRelatedNote() {
+        return relatedNote;
+    }
+
+    public List<RelatedGroup> getRelatedGroups() {
+        return relatedGroups;
+    }
 }

@@ -90,6 +90,7 @@ async function runSearch(rawQuery) {
       renderExpandedKeywords(data.expandedKeywords || []);
       renderResults(data.results || [], data);
       renderBridge(data);
+      renderRelated(data);
       if (data.failure && data.failure !== "EMPTY") {
         finisher(data.failure, data.query, data.suggestions || [], !!data.bridgeNote);
       }
@@ -218,7 +219,7 @@ function renderResults(results, data) {
   const query = data.query;
   resultsSection.innerHTML = "";
   const relevant = results.filter((r) => r.scorable && r.totalScore > 0);
-  if (!relevant.length) {
+  if (!relevant.length && !(data.relatedGroups || []).length) {
     const hint = (data.suggestions || []).length ? "可以試試上面的建議，" : "";
     resultsSection.innerHTML = `<div class="result-card empty">找不到同時和「${escapeHtml(query)}」與《假面騎士OOO》相關的網頁。${hint}或換個寫法（例如角色名、日文名）再搜尋。</div>`;
     if (!results.length) return;
@@ -274,6 +275,30 @@ function renderResults(results, data) {
 
     resultsSection.appendChild(card);
   });
+}
+
+/** 搜不到時，改從大家會聯想到的詞（Wikidata：職業、國籍、類型…）找到的 OOO 內容。 */
+function renderRelated(data) {
+  const groups = data.relatedGroups || [];
+  if (!groups.length) return;
+  const card = document.createElement("article");
+  card.className = "result-card related-answer";
+  card.innerHTML = "<h2>改找大家會聯想到的詞</h2>";
+  const intro = document.createElement("p");
+  intro.className = "bridge-intro";
+  intro.textContent = data.relatedNote || "";
+  card.appendChild(intro);
+  groups.forEach((g) => {
+    const section = document.createElement("section");
+    section.className = "related-group";
+    section.innerHTML = `<h3>${escapeHtml(g.term)}<small>${escapeHtml(g.reason)}</small></h3>`;
+    const terms = [...(g.highlightTerms || [g.term])].sort((a, b) => b.length - a.length);
+    section.insertAdjacentHTML("beforeend", (g.passages || [])
+      .map((p) => `${renderPassage(p, terms)}<div class="best-site">出處：${escapeHtml(p.pageTitle || p.anchorUrl)}</div>`)
+      .join(""));
+    card.appendChild(section);
+  });
+  resultsSection.prepend(card);
 }
 
 /** 找不到直接相關的內容時，從 OOO 的主題（慾望）接過去的回答。 */

@@ -26,6 +26,7 @@ import com.group16.ooosearch.search.DuckDuckGoProvider;
 import com.group16.ooosearch.search.MediaWikiProvider;
 import com.group16.ooosearch.search.InputGuard;
 import com.group16.ooosearch.search.QueryBridge;
+import com.group16.ooosearch.search.RelatedTerms;
 import com.group16.ooosearch.search.TaxonBridge;
 import com.group16.ooosearch.search.QueryScope;
 import com.group16.ooosearch.search.QuestionParser;
@@ -85,6 +86,12 @@ public class RealSearchEngine implements SearchEngine {
     private final QueryTranslator translator;
     /** 動物 → 核心硬幣（連 Wikidata）；null 表示不用（測試不連網）。 */
     private TaxonBridge taxonBridge = null;
+    /** 聯想詞（連 Wikidata）；null 表示不用（測試不連網）。 */
+    private RelatedTerms relatedTerms = null;
+    /** 下一次內部搜尋要額外比對的寫法（用完即清空）。 */
+    private List<String> extraAliases = List.of();
+    /** 正在跑聯想或保底用的內部搜尋（內部搜尋不再觸發聯想與保底）。 */
+    private boolean inFallback = false;
     /** 「慾望」保底回答（所有無關查詢共用，算一次就記住）。 */
     private List<Passage> desireAnswers = null;
     private Consumer<String> progress = message -> { };
@@ -119,7 +126,8 @@ public class RealSearchEngine implements SearchEngine {
                 List.of(new MediaWikiProvider(fetcher), new DuckDuckGoProvider(fetcher)),
                 keywords, QUERY_SYNONYMS_FILE,
                 new SemanticKeywordExpander(STOPWORDS_FILE, EXPANSION_EXCLUDES_FILE, keywords),
-                new WikidataTranslator(fetcher)).withTaxonBridge(new TaxonBridge(fetcher));
+                new WikidataTranslator(fetcher)).withTaxonBridge(new TaxonBridge(fetcher))
+                .withRelatedTerms(new RelatedTerms(fetcher));
     }
 
     /** 設定進度訊息的輸出（例如 System.out::println）；預設不輸出。 */
@@ -140,6 +148,12 @@ public class RealSearchEngine implements SearchEngine {
     /** 設定動物 → 核心硬幣的橋接（createDefault 會設定；測試可不設以免連網）。 */
     public RealSearchEngine withTaxonBridge(TaxonBridge bridge) {
         this.taxonBridge = bridge;
+        return this;
+    }
+
+    /** 設定聯想詞查詢（createDefault 會設定；測試可傳入假的）。 */
+    public RealSearchEngine withRelatedTerms(RelatedTerms related) {
+        this.relatedTerms = related;
         return this;
     }
 
@@ -251,6 +265,19 @@ public class RealSearchEngine implements SearchEngine {
         QueryScope.Analysis analysis = QueryScope.analyze(query, translations, synonymsFile, baseKeywords);
         Keyword queryKeyword = analysis.combined();
         List<Keyword> terms = analysis.terms();
+        if (!extraAliases.isEmpty() && terms.size() == 1) {
+            // 聯想詞重搜：帶上它在 Wikidata 的所有寫法（「美國」也比對簡體網頁的「美国」與英文的 United States）
+            List<String> aliases = new ArrayList<>(queryKeyword.getAliases());
+            for (String alias : extraAliases) {
+                if (!alias.equalsIgnoreCase(queryKeyword.getName()) && !aliases.contains(alias)) {
+                    aliases.add(alias);
+                }
+            }
+            queryKeyword = new Keyword(queryKeyword.getName(), 1.0, aliases);
+            terms = List.of(queryKeyword);
+            analysis = new QueryScope.Analysis(queryKeyword, terms, analysis.matches(), analysis.suggestions());
+        }
+        extraAliases = List.of();
         List<Keyword> exclusions = QueryScope.queryExclusions(query, translations, synonymsFile);
         PassageRanker passageRanker = new PassageRanker(queryKeyword, terms, exclusions, topic);
 
@@ -333,8 +360,17 @@ public class RealSearchEngine implements SearchEngine {
                 .withDetails(notes, analysis.suggestions(), highlightTerms(queryKeyword), timeUp);
         if (response.getBestPassages(1).isEmpty()) {
             response.withFailure(analysis.suggestions().isEmpty() ? "NO_RESULTS" : "TYPO");
-            if (analysis.suggestions().isEmpty() && !timeUp && !DESIRE.equals(query)) {
-                // 最後一招：想要任何東西都是「慾望」，而慾望正是 OOO 的主題
+            List<SearchResponse.RelatedGroup> related = analysis.suggestions().isEmpty() && !timeUp && !inFallback
+                    ? relatedAnswers(query, results, keywords, topic) : List.of();
+            if (!related.isEmpty()) {
+                // 搜不到這個詞，但找到大家會聯想到的詞在 OOO 裡的內容：算是有回答，不放必殺技
+                List<String> names = new ArrayList<>();
+                related.forEach(g -> names.add("「" + g.term() + "」"));
+                response.withRelated("「" + original + "」在 OOO 的資料裡搜不到。改找大家看到它會聯想到的詞："
+                        + String.join("、", names) + "，以下是 OOO 裡和這些詞有關的內容。", related);
+                response.withFailure(null);
+            } else if (analysis.suggestions().isEmpty() && !timeUp && !inFallback && !DESIRE.equals(query)) {
+                // 最後一招：連聯想詞都接不上時，想要任何東西都是「慾望」，而慾望正是 OOO 的主題
                 List<Passage> desire = desireAnswers();
                 if (!desire.isEmpty()) {
                     response.withBridge("你搜的「" + original + "」和 OOO 沒有直接關係。不過，想要「" + original
@@ -349,21 +385,99 @@ public class RealSearchEngine implements SearchEngine {
     static final String DESIRE = "慾望";
 
     /** 「慾望」的最相關段落，第一次需要時搜尋一次並記住（data/cache 有網頁時約 30 秒）。 */
+    /** 聯想詞最多顯示幾組。 */
+    static final int RELATED_GROUPS = 2;
+    /** 每組聯想詞最多幾段。 */
+    static final int RELATED_PASSAGES = 3;
+    /** 已爬到的網頁沒有聯想詞時，最多拿幾個聯想詞重新搜尋（每次約 30～80 秒）。 */
+    static final int NESTED_SEARCHES = 2;
+
+    /**
+     * 搜不到時的聯想（2026-12-10）：用 {@link RelatedTerms} 找出大家會聯想到的詞（Taylor Swift → 歌手、美國），
+     * 先在這次已經爬到的 OOO 網頁裡找同時提到聯想詞與 OOO 的段落（不必再連網）；都沒有時，
+     * 拿最重要的聯想詞完整搜尋一次。
+     */
+    private List<SearchResponse.RelatedGroup> relatedAnswers(String query, List<SiteResult> results, KeywordList keywords,
+                                                             Keyword topic) throws IOException {
+        if (relatedTerms == null) {
+            return List.of();
+        }
+        List<RelatedTerms.Term> terms = relatedTerms.lookup(query);
+        if (terms.isEmpty()) {
+            return List.of();
+        }
+        List<String> labels = new ArrayList<>();
+        terms.forEach(t -> labels.add(t.label()));
+        progress.accept("搜不到「" + query + "」，改找聯想詞：" + labels);
+
+        List<SearchResponse.RelatedGroup> groups = new ArrayList<>();
+        Set<String> shown = new HashSet<>();
+        for (RelatedTerms.Term term : terms) {
+            List<String> aliases = new ArrayList<>(term.forms());
+            aliases.remove(term.label());
+            Keyword keyword = new Keyword(term.label(), 1.0, aliases);
+            PassageRanker ranker = new PassageRanker(keyword, List.of(keyword), List.of(), topic);
+            List<Passage> found = new ArrayList<>();
+            for (SiteResult site : SiteResults.dropRedirectDuplicates(results)) {
+                if (SiteResults.isScorable(site)) {
+                    found.addAll(ranker.topPassages(site, keywords, RELATED_PASSAGES, shown));
+                }
+            }
+            found.sort(java.util.Comparator.comparingDouble(Passage::score).reversed());
+            if (!found.isEmpty()) {
+                groups.add(new SearchResponse.RelatedGroup(term.label(), term.reason(), term.forms(),
+                        List.copyOf(found.subList(0, Math.min(RELATED_PASSAGES, found.size())))));
+                if (groups.size() >= RELATED_GROUPS) {
+                    break;
+                }
+            }
+        }
+        if (groups.isEmpty()) {
+            // 已爬到的網頁都沒有：拿聯想詞重新搜尋。名稱短的通常比較通用、大眾也比較常想到
+            // （「歌手」比「創作歌手」、「美國」比「鄉村音樂」更可能出現在 OOO 的網頁），最多試 NESTED_SEARCHES 個
+            List<RelatedTerms.Term> byGenerality = new ArrayList<>(terms);
+            byGenerality.sort(java.util.Comparator.comparingInt(t -> t.label().codePointCount(0, t.label().length())));
+            for (RelatedTerms.Term term : byGenerality.subList(0, Math.min(NESTED_SEARCHES, byGenerality.size()))) {
+                progress.accept("已爬到的網頁沒有聯想詞，改搜尋「" + term.label() + "」…");
+                List<Passage> best = nestedSearch(term.label(), term.forms()).getBestPassages(RELATED_PASSAGES);
+                if (!best.isEmpty()) {
+                    groups.add(new SearchResponse.RelatedGroup(term.label(), term.reason(), term.forms(), best));
+                    break;
+                }
+            }
+        }
+        return groups;
+    }
+
+    /** 搜尋保底或聯想用的查詢：不再觸發聯想與保底（避免無限遞迴），也不受這次查詢剩餘時間影響。 */
+    private SearchResponse nestedSearch(String query) throws IOException {
+        return nestedSearch(query, List.of());
+    }
+
+    /** 同上，aliases 是查詢詞的其他寫法（聯想詞在 Wikidata 的中英文名稱與別名）。 */
+    private SearchResponse nestedSearch(String query, List<String> aliases) throws IOException {
+        extraAliases = List.copyOf(aliases);
+        boolean wasInFallback = inFallback;
+        Duration budget = timeBudget;
+        inFallback = true;
+        timeBudget = null;
+        try {
+            return run(query);
+        } finally {
+            inFallback = wasInFallback;
+            timeBudget = budget;
+        }
+    }
+
     private List<Passage> desireAnswers() throws IOException {
         if (desireAnswers == null) {
             progress.accept("準備保底回答：搜尋「" + DESIRE + "」…");
-            Duration budget = timeBudget;
-            timeBudget = null; // 保底回答不受這次查詢剩餘時間影響，但只算一次
-            try {
-                // 挑「慾望」出現最多次的段落（同次數再看分數），而不是 OOO 關鍵字最密的段落
-                List<Passage> all = new ArrayList<>();
-                run(DESIRE).getAllPassages().values().forEach(all::addAll);
-                all.sort(java.util.Comparator.comparingInt(Passage::queryCount).reversed()
-                        .thenComparing(java.util.Comparator.comparingDouble(Passage::score).reversed()));
-                desireAnswers = List.copyOf(all.subList(0, Math.min(3, all.size())));
-            } finally {
-                timeBudget = budget;
-            }
+            // 挑「慾望」出現最多次的段落（同次數再看分數），而不是 OOO 關鍵字最密的段落
+            List<Passage> all = new ArrayList<>();
+            nestedSearch(DESIRE).getAllPassages().values().forEach(all::addAll);
+            all.sort(java.util.Comparator.comparingInt(Passage::queryCount).reversed()
+                    .thenComparing(java.util.Comparator.comparingDouble(Passage::score).reversed()));
+            desireAnswers = List.copyOf(all.subList(0, Math.min(3, all.size())));
         }
         return desireAnswers;
     }

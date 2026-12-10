@@ -25,14 +25,25 @@ public final class SearchApiModels {
             List<PassageDto> bestAnswers,
             String failure,
             String bridgeNote,
-            List<PassageDto> bridgeAnswers
+            List<PassageDto> bridgeAnswers,
+            String relatedNote,
+            List<RelatedGroupDto> relatedGroups
     ) {
+        public SearchResponseDto(String query, long elapsedMs, boolean fromCache,
+                                 List<ExpandedKeywordDto> expandedKeywords, List<SiteResultDto> results,
+                                 List<String> notes, List<String> suggestions, List<String> highlightTerms,
+                                 boolean partial, List<PassageDto> bestAnswers, String failure,
+                                 String bridgeNote, List<PassageDto> bridgeAnswers) {
+            this(query, elapsedMs, fromCache, expandedKeywords, results, notes, suggestions, highlightTerms, partial,
+                    bestAnswers, failure, bridgeNote, bridgeAnswers, null, List.of());
+        }
+
         public SearchResponseDto(String query, long elapsedMs, boolean fromCache,
                                  List<ExpandedKeywordDto> expandedKeywords, List<SiteResultDto> results,
                                  List<String> notes, List<String> suggestions, List<String> highlightTerms,
                                  boolean partial, List<PassageDto> bestAnswers, String failure) {
             this(query, elapsedMs, fromCache, expandedKeywords, results, notes, suggestions, highlightTerms, partial,
-                    bestAnswers, failure, null, List.of());
+                    bestAnswers, failure, null, List.of(), null, List.of());
         }
 
         public SearchResponseDto(String query, long elapsedMs, boolean fromCache,
@@ -44,7 +55,7 @@ public final class SearchApiModels {
         /** 同一份結果，標成來自快取。 */
         public SearchResponseDto fromCacheCopy() {
             return new SearchResponseDto(query, 0L, true, expandedKeywords, results, notes, suggestions,
-                    highlightTerms, partial, bestAnswers, failure, bridgeNote, bridgeAnswers);
+                    highlightTerms, partial, bestAnswers, failure, bridgeNote, bridgeAnswers, relatedNote, relatedGroups);
         }
     }
 
@@ -61,6 +72,14 @@ public final class SearchApiModels {
             int position,
             long elapsedMs,
             List<String> progress
+    ) {}
+
+    /** 一組聯想結果：聯想詞、為什麼想到它、要標示的寫法、OOO 裡的段落。 */
+    public record RelatedGroupDto(
+            String term,
+            String reason,
+            List<String> highlightTerms,
+            List<PassageDto> passages
     ) {}
 
     public record ExpandedKeywordDto(
