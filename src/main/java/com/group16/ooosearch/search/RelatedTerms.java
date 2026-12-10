@@ -103,6 +103,62 @@ public class RelatedTerms {
             Map.entry("離散", "離散數學"), Map.entry("線代", "線性代數"), Map.entry("微積", "微積分"),
             Map.entry("計概", "計算機概論"), Map.entry("超商", "便利商店"), Map.entry("手搖", "手搖飲"));
 
+    /**
+     * 拆成單字時要丟掉的字：虛詞、詞尾、量詞與到處都有的常用字（「桌子」的「子」、「廁所」的「所」會比對到「所以」）。
+     */
+    static final Set<String> WEAK_CHARS = Set.copyOf(List.of( // List → Set：清單裡重複的字不會讓程式啟動失敗
+            "子", "兒", "儿", "頭", "头", "的", "了", "上", "下", "所", "們", "们", "個", "个", "一", "不", "是", "在",
+            "有", "人", "大", "小", "中", "之", "以", "而", "為", "为", "於", "于", "與", "与", "和", "也", "都", "就",
+            "要", "會", "会", "能", "可", "這", "这", "那", "你", "我", "他", "她", "它", "去", "來", "来", "說", "说",
+            "到", "得", "地", "著", "着", "過", "过", "被", "把", "讓", "让", "給", "给", "從", "从", "對", "对", "很",
+            "最", "更", "還", "还", "又", "再", "才", "只", "已", "將", "将", "等", "及", "或", "但", "如", "因", "此",
+            "其", "各", "每", "某", "本", "該", "该", "新", "老", "多", "少", "些", "點", "点", "次", "年", "月", "日",
+            "時", "时", "分", "天", "家", "者", "性", "化", "式", "型", "度", "感", "品", "物", "處", "处", "方", "面",
+            "身", "手", "心", "口", "方", "法", "後", "后", "前", "內", "内", "外", "裡", "里", "用", "事", "生", "出"));
+
+    /**
+     * 拆字（2026-12-10）：整個詞搜不到時，把它拆開各自搜尋。
+     * <ul>
+     *   <li>jieba 切得開的照切（雞肉本家 → 雞肉、本家；上廁所 → 廁所）；</li>
+     *   <li>切不開的 4 字詞對半拆（便利商店 → 便利、商店），3 字詞取前兩字與後兩字；</li>
+     *   <li>2 字詞拆成兩個單字，丟掉 {@link #WEAK_CHARS}（桌子 → 桌；書包 → 書、包）。</li>
+     * </ul>
+     * 多詞查詢每個詞各自拆。結果不含原詞、不重複；不需要連網。
+     */
+    public static List<String> parts(String query) {
+        Set<String> parts = new LinkedHashSet<>();
+        for (String word : query.strip().split("\\s+")) {
+            if (!WikidataTranslator.containsCjk(word)) {
+                continue; // 英文本來就以空白分詞，不拆字母
+            }
+            int n = word.codePointCount(0, word.length());
+            if (n == 2) {
+                word.codePoints().mapToObj(Character::toString).filter(c -> !WEAK_CHARS.contains(c)).forEach(parts::add);
+                continue;
+            }
+            List<String> tokens = new ArrayList<>();
+            for (String t : JIEBA.sentenceProcess(word)) {
+                if (t.strip().codePointCount(0, t.strip().length()) >= 2) {
+                    tokens.add(t.strip());
+                }
+            }
+            if (tokens.isEmpty() || (tokens.size() == 1 && tokens.get(0).equals(word))) {
+                tokens.clear();
+                int[] cps = word.codePoints().toArray();
+                if (n == 3) {
+                    tokens.add(new String(cps, 0, 2));
+                    tokens.add(new String(cps, 1, 2));
+                } else if (n >= 4) {
+                    tokens.add(new String(cps, 0, n / 2));
+                    tokens.add(new String(cps, n / 2, n - n / 2));
+                }
+            }
+            tokens.forEach(parts::add);
+        }
+        parts.remove(query.strip());
+        return new ArrayList<>(parts);
+    }
+
     private static final com.huaban.analysis.jieba.JiebaSegmenter JIEBA = new com.huaban.analysis.jieba.JiebaSegmenter();
 
     /**

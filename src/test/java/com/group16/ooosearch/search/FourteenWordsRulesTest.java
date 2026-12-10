@@ -55,4 +55,15 @@ class FourteenWordsRulesTest {
         assertFalse(SourceQuality.aboutOtherSeriesOnly("OOO 與 Fourze 的 Movie大戰 主題曲"));
         assertFalse(SourceQuality.aboutOtherSeriesOnly("安卡最喜歡冰棒"));
     }
+
+    @Test
+    void wordsAreSplitIntoPartsAndTwoCharacterWordsIntoUsefulCharacters() {
+        assertEquals(List.of("便利", "商店"), RelatedTerms.parts("便利商店")); // jieba 切不開 → 對半
+        assertEquals(List.of("雞肉", "本家"), RelatedTerms.parts("雞肉本家")); // jieba 切得開
+        assertEquals(List.of("廁所"), RelatedTerms.parts("上廁所"));           // 「上」是單字，丟掉
+        assertEquals(List.of("桌"), RelatedTerms.parts("桌子"));               // 「子」到處都有，丟掉
+        assertEquals(List.of("書", "包"), RelatedTerms.parts("書包"));
+        assertTrue(RelatedTerms.parts("Taylor Swift").isEmpty());             // 英文不拆字母
+        assertTrue(RelatedTerms.parts("的了").isEmpty());
+    }
 }

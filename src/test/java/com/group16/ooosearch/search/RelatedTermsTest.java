@@ -80,7 +80,7 @@ class RelatedTermsTest {
         fakeWikidata("歌姬");
         String site = "https://site.test/";
         cache.put(site + "song", "<html><head><title>假面騎士OOO</title></head><body>"
-                + "<h2 id=\"m\">主題曲</h2><p>假面騎士OOO 的主題曲由歌手大黑摩季演唱。</p>"
+                + "<h2 id=\"m\">主題曲</h2><p>假面騎士OOO 的主題曲由 singer 大黑摩季演唱。</p>"
                 + "<h2 id=\"d\">慾望</h2><p>貪婪從人的慾望誕生。</p></body></html>");
         KeywordList keywords = new KeywordList(List.of(new Keyword("假面騎士OOO", 5, List.of("OOO")),
                 new Keyword("貪婪", 4.3), new Keyword("慾望", 3.8)));
@@ -97,7 +97,7 @@ class RelatedTermsTest {
         assertTrue(response.getRelatedNote().contains("聯想"), response.getRelatedNote());
         SearchResponse.RelatedGroup group = response.getRelatedGroups().get(0);
         assertEquals("歌手", group.term());
-        assertTrue(group.passages().get(0).text().contains("歌手"));
+        assertTrue(group.passages().get(0).text().contains("singer")); // 拆字「歌」找不到，改由聯想詞「歌手」的英文寫法找到
         assertNull(response.getBridgeNote()); // 不再落到「慾望」
     }
 }

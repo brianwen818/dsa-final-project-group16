@@ -26,6 +26,7 @@ import com.group16.ooosearch.search.DuckDuckGoProvider;
 import com.group16.ooosearch.search.MediaWikiProvider;
 import com.group16.ooosearch.search.InputGuard;
 import com.group16.ooosearch.search.QueryBridge;
+import com.group16.ooosearch.model.SourceQuality;
 import com.group16.ooosearch.search.RelatedTerms;
 import com.group16.ooosearch.search.TaxonBridge;
 import com.group16.ooosearch.search.QueryScope;
@@ -373,10 +374,20 @@ public class RealSearchEngine implements SearchEngine {
                     ? relatedAnswers(query, results, keywords, topic) : List.of();
             if (!related.isEmpty()) {
                 // 搜不到這個詞，但找到大家會聯想到的詞在 OOO 裡的內容：算是有回答，不放必殺技
-                List<String> names = new ArrayList<>();
-                related.forEach(g -> names.add("「" + g.term() + "」"));
-                response.withRelated("「" + original + "」在 OOO 的資料裡搜不到。改找大家看到它會聯想到的詞："
-                        + String.join("、", names) + "，以下是 OOO 裡和這些詞有關的內容。", related);
+                List<String> split = new ArrayList<>();
+                List<String> associated = new ArrayList<>();
+                for (SearchResponse.RelatedGroup g : related) {
+                    (g.reason().startsWith("拆開") ? split : associated).add("「" + g.term() + "」");
+                }
+                List<String> ways = new ArrayList<>();
+                if (!split.isEmpty()) {
+                    ways.add("拆開來找 " + String.join("、", split));
+                }
+                if (!associated.isEmpty()) {
+                    ways.add("改找大家會聯想到的詞 " + String.join("、", associated));
+                }
+                response.withRelated("「" + original + "」在 OOO 的資料裡搜不到，所以" + String.join("，並", ways)
+                        + "。以下是 OOO 裡和這些詞有關的內容。", related);
                 response.withFailure(null);
             } else if (analysis.suggestions().isEmpty() && !timeUp && !inFallback && !DESIRE.equals(query)) {
                 // 最後一招：連聯想詞都接不上時，想要任何東西都是「慾望」，而慾望正是 OOO 的主題
@@ -395,7 +406,7 @@ public class RealSearchEngine implements SearchEngine {
 
     /** 「慾望」的最相關段落，第一次需要時搜尋一次並記住（data/cache 有網頁時約 30 秒）。 */
     /** 聯想詞最多顯示幾組。 */
-    static final int RELATED_GROUPS = 2;
+    static final int RELATED_GROUPS = 3;
     /** 每組聯想詞最多幾段。 */
     static final int RELATED_PASSAGES = 3;
     /** 已爬到的網頁沒有聯想詞時，最多拿幾個聯想詞重新搜尋（每次約 30～80 秒）。 */
@@ -412,11 +423,15 @@ public class RealSearchEngine implements SearchEngine {
      */
     private List<SearchResponse.RelatedGroup> relatedAnswers(String query, List<SiteResult> results, KeywordList keywords,
                                                              Keyword topic) throws IOException {
-        if (relatedTerms == null) {
-            return List.of();
+        // 1. 拆字：整個詞搜不到時，把它拆開各自找（便利商店 → 便利、商店；桌子 → 桌）
+        List<RelatedTerms.Term> splitTerms = new ArrayList<>();
+        for (String part : RelatedTerms.parts(query)) {
+            List<String> forms = QueryScope.analyze(part, List.of(), synonymsFile, baseKeywords).combined().getForms();
+            splitTerms.add(new RelatedTerms.Term(part, forms, "拆開「" + query + "」裡的「" + part + "」"));
         }
-        List<RelatedTerms.Term> terms = new ArrayList<>(relatedTerms.lookup(query));
-        if (terms.isEmpty()) {
+        // 2. 聯想詞（Wikidata）
+        List<RelatedTerms.Term> terms = new ArrayList<>(relatedTerms == null ? List.of() : relatedTerms.lookup(query));
+        if (terms.isEmpty() && splitTerms.isEmpty()) {
             return List.of();
         }
         // 聯想詞也查類別橋接表：雞肉 → 聯想到「食物」→ 表中「食物」對到多國料理店（劇中的對應比聯想詞本身更準）
@@ -436,9 +451,20 @@ public class RealSearchEngine implements SearchEngine {
         }
         List<String> labels = new ArrayList<>();
         terms.forEach(t -> labels.add(t.label()));
-        progress.accept("搜不到「" + query + "」，改找聯想詞：" + labels);
+        List<String> partLabels = new ArrayList<>();
+        splitTerms.forEach(t -> partLabels.add(t.label()));
+        progress.accept("搜不到「" + query + "」，拆開來找 " + partLabels + "，以及聯想詞 " + labels);
+        // 順序：2 個字以上的拆字結果 → 聯想詞 → 單字。實測單字約一半是雜訊（「資」→ 資格、「包」→ 包括），
+        // 所以排最後，而且最多只顯示一組單字
+        List<RelatedTerms.Term> associations = terms;
+        terms = new ArrayList<>();
+        splitTerms.stream().filter(t -> !isSingleChar(t.label())).forEach(terms::add);
+        terms.addAll(associations);
+        // 單字依原本的順序試（實測「從最後一個字開始」反而更常命中雜訊：書包的「包」→ 包圍、資管的「管」→ 儘管）
+        splitTerms.stream().filter(t -> isSingleChar(t.label())).forEach(terms::add);
 
         List<SearchResponse.RelatedGroup> groups = new ArrayList<>();
+        SearchResponse.RelatedGroup bestSingle = null;
         Set<String> shown = new HashSet<>();
         for (RelatedTerms.Term term : terms) {
             List<String> aliases = new ArrayList<>(term.forms());
@@ -452,6 +478,15 @@ public class RealSearchEngine implements SearchEngine {
                 }
             }
             found.sort(java.util.Comparator.comparingDouble(com.group16.ooosearch.model.SourceQuality::weighted).reversed());
+            if (isSingleChar(term.label())) {
+                // 單字最多一組，取第一個「有意義」的命中
+                found.removeIf(p -> !meaningfulSingleCharHit(p.text(), term.label()));
+                if (!found.isEmpty() && bestSingle == null) {
+                    bestSingle = new SearchResponse.RelatedGroup(term.label(), term.reason(), term.forms(),
+                            List.copyOf(found.subList(0, Math.min(RELATED_PASSAGES, found.size()))));
+                }
+                continue;
+            }
             if (!found.isEmpty()) {
                 groups.add(new SearchResponse.RelatedGroup(term.label(), term.reason(), term.forms(),
                         List.copyOf(found.subList(0, Math.min(RELATED_PASSAGES, found.size())))));
@@ -460,10 +495,15 @@ public class RealSearchEngine implements SearchEngine {
                 }
             }
         }
+        if (bestSingle != null && groups.size() < RELATED_GROUPS) {
+            groups.add(bestSingle);
+        }
         if (groups.isEmpty()) {
             // 已爬到的網頁都沒有：拿聯想詞重新搜尋。名稱短的通常比較通用、大眾也比較常想到
             // （「歌手」比「創作歌手」、「美國」比「鄉村音樂」更可能出現在 OOO 的網頁），最多試 NESTED_SEARCHES 個
+            // 單字不拿去重搜（太容易比對到無關的地方），只用 2 個字以上的拆字結果與聯想詞
             List<RelatedTerms.Term> byGenerality = new ArrayList<>(terms);
+            byGenerality.removeIf(t -> t.label().codePointCount(0, t.label().length()) < 2);
             byGenerality.sort(java.util.Comparator.comparingInt(t -> t.label().codePointCount(0, t.label().length())));
             for (RelatedTerms.Term term : byGenerality.subList(0, Math.min(NESTED_SEARCHES, byGenerality.size()))) {
                 if (System.currentTimeMillis() - searchStart > NESTED_DEADLINE_MILLIS) {
@@ -481,6 +521,32 @@ public class RealSearchEngine implements SearchEngine {
             }
         }
         return groups;
+    }
+
+    /** 背景詞頻（其他假面騎士作品條目）：判斷單字命中的那個詞是不是隨處可見的常用詞。 */
+    private static final com.group16.ooosearch.semantic.BackgroundTerms BACKGROUND =
+            new com.group16.ooosearch.semantic.BackgroundTerms(com.group16.ooosearch.semantic.BackgroundTerms.DEFAULT_FILE);
+    private static final com.huaban.analysis.jieba.JiebaSegmenter JIEBA = new com.huaban.analysis.jieba.JiebaSegmenter();
+    /** 命中的詞在背景出現至少這麼多次，就是常用詞（實測：資料 105、包括 40、資格 15、凍結 15；管理者 4、政治家 2、說明書 0）。 */
+    static final int COMMON_WORD_COUNT = 10;
+
+    /**
+     * 單字的命中是否有意義：用 jieba 找出包含這個字的詞，那個詞至少 2 個字、而且在背景中不常見才算
+     * （「書」在「說明書」裡算；「包」在「包括」、「資」在「資料」裡不算）。
+     * 限制：jieba 有時把人名切成兩個字的詞（配音員「喬資淯」→「喬資」），這種情況分不出來。
+     */
+    static boolean meaningfulSingleCharHit(String text, String ch) {
+        for (String token : JIEBA.sentenceProcess(text)) {
+            if (token.contains(ch) && token.codePointCount(0, token.length()) >= 2
+                    && BACKGROUND.count(token) < COMMON_WORD_COUNT) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isSingleChar(String s) {
+        return s.codePointCount(0, s.length()) == 1;
     }
 
     private static boolean containsAny(String text, List<String> forms) {

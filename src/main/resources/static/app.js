@@ -283,7 +283,7 @@ function renderRelated(data) {
   if (!groups.length) return;
   const card = document.createElement("article");
   card.className = "result-card related-answer";
-  card.innerHTML = "<h2>改找大家會聯想到的詞</h2>";
+  card.innerHTML = "<h2>搜不到，換個方式找</h2>";
   const intro = document.createElement("p");
   intro.className = "bridge-intro";
   intro.textContent = data.relatedNote || "";

@@ -66,6 +66,11 @@ public class BackgroundTerms {
         return total > 0;
     }
 
+    /** 背景中的次數。 */
+    public int count(String word) {
+        return counts.getOrDefault(word, 0);
+    }
+
     /** 背景中的比例 f_bg(x)。 */
     public double rate(String word) {
         return total == 0 ? 0 : (double) counts.getOrDefault(word, 0) / total;
