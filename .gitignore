@@ -15,3 +15,17 @@ data/cache/
 
 # Personal homework (contains student IDs)
 # notes/homeworks/
+
+# 必殺技本機素材（組員自己放的影片片段、梗圖，版權不屬於本組，不上傳 GitHub）
+src/main/resources/static/finisher-media/*
+!src/main/resources/static/finisher-media/README.md
+!src/main/resources/static/finisher-media/media.example.json
+
+# 背景音樂（版權不屬於本組，不上傳 GitHub）
+src/main/resources/music/
+# 搜尋動畫影片（變身、必殺技、爆炸；版權不屬於本組，不上傳 GitHub）
+src/main/resources/henshin/
+src/main/resources/super-kick/
+src/main/resources/bomb/
+# 標題 logo（版權屬東映，不上傳 GitHub；沒有檔案時網站顯示原本的文字標題）
+src/main/resources/logo/

@@ -1,9 +1,14 @@
 package com.group16.ooosearch.web;
 
 import com.group16.ooosearch.engine.FakeSearchEngine;
+import com.group16.ooosearch.engine.SearchEngine;
+import com.group16.ooosearch.engine.SearchResponse;
+import com.group16.ooosearch.model.KeywordList;
 import com.group16.ooosearch.web.dto.SearchApiModels.SearchResponseDto;
 import com.group16.ooosearch.web.service.SearchService;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,6 +28,37 @@ class SearchServiceTest {
         SearchResponseDto second = service.search("貓咪");
         assertTrue(second.fromCache());
         assertEquals(first.results().size(), second.results().size());
+    }
+
+    @Test
+    void franchiseFallbackIsCarriedInTheDtoAndSurvivesTheCache() {
+        SearchEngine engine = q -> new SearchResponse(q, new KeywordList(List.of()), List.of(), List.of())
+                .withFailure("NO_RESULTS")
+                .withFranchise("找不到和假面騎士OOO相關的網站，但「" + q + "」和假面騎士有關的網站如下。",
+                        new FakeSearchEngine().search(q));
+        SearchService service = new SearchService(engine);
+
+        SearchResponseDto first = service.search("火車");
+        assertEquals("NO_RESULTS", first.failure());
+        assertTrue(first.franchiseNote().contains("和假面騎士有關的網站如下"));
+        assertFalse(first.franchiseResults().isEmpty());
+        assertFalse(first.franchiseAnswers().isEmpty());
+        assertTrue(first.results().isEmpty());
+
+        SearchResponseDto second = service.search("火車");
+        assertTrue(second.fromCache());
+        assertEquals(first.franchiseNote(), second.franchiseNote());
+        assertEquals(first.franchiseResults().size(), second.franchiseResults().size());
+    }
+
+    @Test
+    void userChosenBudgetIsKeptWithinLimits() {
+        assertEquals(SearchService.MIN_BUDGET_SECONDS, SearchService.clampBudget(1));
+        assertEquals(60, SearchService.clampBudget(60));
+        assertEquals(SearchService.MAX_BUDGET_SECONDS, SearchService.clampBudget(100_000));
+        // 帶 budget 的搜尋照常回傳結果
+        SearchService service = new SearchService(new FakeSearchEngine());
+        assertTrue(service.searchOrWait("貓咪", java.time.Duration.ofSeconds(5), 30).isDone());
     }
 
     @Test

@@ -31,6 +31,7 @@ public class SiteCrawler {
     private final int maxPagesPerTree;
     private final int maxChildrenPerNode;
     private final PageFetcher pageFetcher;
+    private java.util.function.BooleanSupplier stop = () -> false;
 
     public SiteCrawler(int maxDepth, int maxPagesPerTree) {
         this(maxDepth, maxPagesPerTree, DEFAULT_MAX_CHILDREN_PER_NODE, new PageFetcher(new PageCache()));
@@ -54,6 +55,19 @@ public class SiteCrawler {
         this.pageFetcher = pageFetcher;
     }
 
+    /**
+     * 設定提早結束的條件（例如超過搜尋的時間上限）：條件成立後不再抓新的子頁面，已建好的樹照常計分。
+     */
+    public SiteCrawler stopWhen(java.util.function.BooleanSupplier condition) {
+        this.stop = condition;
+        return this;
+    }
+
+    /** 提早結束的條件是否已成立。 */
+    public boolean shouldStop() {
+        return stop.getAsBoolean();
+    }
+
     /** 根網址抓取失敗時，回傳只有根節點、getPageResult() 為 null 的樹，代表無法評分。 */
     public WebTree crawl(String rootUrl, KeywordList keywords) {
         WebPage rootPage;
@@ -74,7 +88,7 @@ public class SiteCrawler {
         queue.add(rootNode);
         int crawledCount = 1;
 
-        while (!queue.isEmpty() && crawledCount < maxPagesPerTree) {
+        while (!queue.isEmpty() && crawledCount < maxPagesPerTree && !shouldStop()) {
             WebNode currentNode = queue.poll();
             // 條件式剪枝：超過深度或 0 分的頁面不再往下展開
             if (currentNode.getDepth() >= maxDepth || currentNode.getPageResult().getScore() <= 0.0) {
@@ -101,7 +115,7 @@ public class SiteCrawler {
                 } catch (Exception childEx) {
                     // 子頁面抓取失敗則略過
                 }
-                if (crawledCount >= maxPagesPerTree || childCount >= maxChildrenPerNode) {
+                if (crawledCount >= maxPagesPerTree || childCount >= maxChildrenPerNode || shouldStop()) {
                     break;
                 }
             }

@@ -656,7 +656,7 @@ notes/homeworks/
 
 ### 需要安裝
 
-- **JDK 25 以上**（專案以 Java 25 編譯）
+- **JDK 21 以上**（`pom.xml` 設定 `java.version` 為 21）
 - **不需要安裝 Maven**：專案內附 Maven Wrapper（`mvnw`、`mvnw.cmd`），第一次執行時會自動下載 Maven 與所有套件，需要網路
 - Google Chrome（只有執行 `GoogleResultCollector` 時才需要）
 
@@ -670,12 +670,15 @@ notes/homeworks/
 | 執行 Stage 1 Demo | `.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.group16.ooosearch.cli.Stage1Main"` | `./mvnw compile exec:java -Dexec.mainClass=com.group16.ooosearch.cli.Stage1Main` |
 | 完整搜尋（排名、擴充、段落與圖片） | `.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.group16.ooosearch.cli.SearchMain" "-Dexec.args=貓咪"` | `./mvnw compile exec:java -Dexec.mainClass=com.group16.ooosearch.cli.SearchMain -Dexec.args="貓咪"` |
 | 重新產生關鍵字表（修改 `concepts.txt` 後） | `.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.group16.ooosearch.cli.KeywordSeedAnalyzer"` | `./mvnw compile exec:java -Dexec.mainClass=com.group16.ooosearch.cli.KeywordSeedAnalyzer` |
+| Demo 前預熱（依序搜尋 `data/demo-queries.txt`，網頁存進快取） | `.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.group16.ooosearch.cli.WarmUpMain"` | `./mvnw compile exec:java -Dexec.mainClass=com.group16.ooosearch.cli.WarmUpMain` |
+| 產生 NDCG 盲評表／計算 NDCG@10（Proposal 2.6） | `... "-Dexec.mainClass=com.group16.ooosearch.cli.NdcgEvaluator" "-Dexec.args=sheet"`（填完分數後改 `score`） | `... -Dexec.mainClass=com.group16.ooosearch.cli.NdcgEvaluator -Dexec.args=sheet` |
+| 重新產生背景詞頻表 `data/background-terms.tsv`（擴充詞專屬程度用） | `... "-Dexec.mainClass=com.group16.ooosearch.cli.BackgroundTermsBuilder"` | `... -Dexec.mainClass=com.group16.ooosearch.cli.BackgroundTermsBuilder` |
 | 啟動網站，開啟 http://localhost:8080 | `.\mvnw.cmd spring-boot:run` | `./mvnw spring-boot:run` |
 | 打包成 jar（輸出到 `target/`） | `.\mvnw.cmd package` | `./mvnw package` |
 
 - 執行其他 Stage 的 Demo 時，把 `Stage1Main` 換成 `Stage2Main` 等即可。
 - `exec:java` 不會自動編譯，所以前面要加 `compile`。
-- 網站目前還沒有頁面，開啟後顯示 404 是正常的（Stage 5 才會加上）。按 `Ctrl+C` 停止。
+- 網站按 `Ctrl+C` 停止。第一次搜尋新詞約需 1～3 分鐘，網頁會顯示排隊位置與進度；超過 150 秒（`application.properties` 的 `ooo.search.time-budget-seconds`）就先顯示已抓到的結果並標示「結果可能不完整」。同一時間只跑一個搜尋，其他人排隊（最多 8 個），同一個查詢只會跑一次。
 - **中文變成亂碼**：在 cmd 先執行 `chcp 65001` 切換成 UTF-8。
 
 ### 預期輸出
@@ -769,26 +772,27 @@ notes/homeworks/
 - [ ] 最終 Demo（12/17）
 - [ ] 指定 PPT 與上台報告的負責人
 
-### 目前狀態（2026-11-05）
+### 目前狀態（2026-12-10）
 
 | Stage | 負責人 | 期限 | 狀態 | 報告 |
 |---|---|---|---|---|
 | 0、1 | 温亮達 | 10/22 | 已完成（10/20） | [stage0](notes/stage-reports/stage0-report.md)、[stage1](notes/stage-reports/stage1-report.md) |
 | 2 | 廖若羽 | 10/27 | 已完成（10/31 修正） | [stage2](notes/stage-reports/stage2-report.md) |
-| 3 | 劉又綺、鄭年芮 | 11/01 | 已完成（10/31 修正） | [stage3](notes/stage-reports/stage3-report.md) |
-| 4 | 蔡妙青 | 11/12 | 已完成（11/05 修正） | [stage4](notes/stage-reports/stage4-report.md) |
+| 3 | 劉又綺、鄭年芮 | 11/01 | 已完成（10/31 修正；12/10 補 NDCG 工具） | [stage3](notes/stage-reports/stage3-report.md) |
+| 4 | 蔡妙青 | 11/12 | 已完成（12/10 加入專屬程度篩選） | [stage4](notes/stage-reports/stage4-report.md) |
 | 正式版 SearchEngine、段落摘要與圖片 | 温亮達 | 11/16 | 已完成（11/05） | Proposal 2.4、2.5 節 |
-| 5 | 劉又綺、鄭年芮（程式組支援） | 11/19 | 未開始 | — |
-| 6 | 劉又綺、鄭年芮 | 11/26 | 未開始 | — |
+| 5 | 劉又綺、鄭年芮 | 11/19 | 網站完成（PR #3）；**尚未部署** | [stage5](notes/stage-reports/stage5-report.md) |
+| 6 | 劉又綺、鄭年芮 | 11/26 | 進行中（PR #4 草稿：ChatGPT 30/90 筆已評，Gemini、DeepSeek 待取得） | [stage6](notes/stage-reports/stage6-report.md) |
+| 任意輸入強化、UI 改版、必殺技、惡意與無關輸入的攔截與橋接、搜不到時改找聯想詞 | — | — | 已完成（12/10） | [2026-12-10-report](notes/stage-reports/2026-12-10-report.md) |
+| 背景音樂、搜尋動畫影片、進度側欄、logo 與組合圖卡（素材不進 git） | 温亮達 | — | 已完成（12/10） | [2026-12-10-media-report](notes/stage-reports/2026-12-10-media-report.md) |
 
-全部 90 個測試通過（`./mvnw test`）。
+全部 377 個測試通過（`./mvnw test`），其中 211 個是「隨便輸入」測試（`RobustQueryTest`）。
 
 **待處理：**
 
-- **Stage 4 擴充品質**：搜尋「核心硬幣」只擴充出泛用詞「聲稱」；改用專屬程度（Proposal 2.1）篩選擴充詞，取代人工排除表。
-- **Stage 5**：`web/` 的 controller、service 呼叫 `RealSearchEngine`（一次搜尋需數分鐘，Demo 查詢先用 `cli/SearchMain` 存進快取），前端顯示結果卡片（段落、標籤、圖片、章節連結）。
-- **Stage 3 遺留**：被擋網站應標示「無法評分」、連結選取、人工評分與 NDCG@10。
-- **段落摘要與圖片的限制**：標籤為「核心硬幣」的段落都拿到同一張代表圖；標籤必須有英文寫法才查得到 Fandom 圖。
-- **任意查詢**（11/05 已做查詢限定、查詢詞計分與排除詞）：同義詞表擴充；補記錄日常詞查詢（貓咪、冰棒、鳥）的 Google 對照組。
-- **外語查詢**（11/05 已做）：關鍵字表與同義詞表都查不到時，`search/WikidataTranslator` 用 Wikidata 把查詢翻成中日文再搜尋（法文 chat → 貓、ネコ）。限制：只翻得到一般詞，劇中專有名詞仍靠 `keywords.txt`；`WordCounter` 的字界判斷只認 ASCII 英數字，重音字母（é、ü）前後不算字界。
-- **計分改良**（Proposal 2.6 最後一段）：對數詞頻 × 涵蓋度、標題加權，尚未實作。
+- **部署**：Render 免費方案或本機加 Cloudflare Tunnel（需要組員決定並建立帳號）。Render 上沒有 `data/cache/`，Demo 查詢要先用 `cli/WarmUpMain` 預熱，或改成本機執行。
+- **Stage 6**：補 Gemini、DeepSeek 各 30 筆回答並評分，第二位組員複核 ChatGPT 評分；Q01、Q03 現在已有段落（12/10 修正），Prompt 需要重新產生。
+- **NDCG@10 盲評**：執行 `NdcgEvaluator sheet` 產生評分表，兩位組員填 0–3 分後執行 `score`。
+- **PPT 與上台報告**：尚未指定負責人。
+- **段落圖片的限制**：標籤為「核心硬幣」的段落都拿到同一張代表圖；標籤必須有英文寫法才查得到 Fandom 圖。
+- **計分改良**（Proposal 2.6 最後一段：對數詞頻 × 涵蓋度、標題加權）：會改變所有排名，尚未決定是否採用。

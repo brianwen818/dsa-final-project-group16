@@ -29,9 +29,14 @@ public class CandidateFinder {
 
     /** 第一輪候選網址：Google 前幾筆，加上各寫法的 scoped 查詢結果。 */
     public List<String> find(String query, Keyword queryKeyword, Keyword topic) {
+        return find(query, QueryScope.scopedQueries(queryKeyword, topic, MAX_QUERY_VARIANTS));
+    }
+
+    /** 同上，scoped 查詢由呼叫者決定（多詞查詢見 QueryScope.scopedQueries(Analysis, ...)）。 */
+    public List<String> find(String query, List<String> scopedQueries) {
         Set<String> candidates = new LinkedHashSet<>(
                 new SearchAggregator(List.of(google)).search(query, LIMIT_PER_PROVIDER));
-        for (String scoped : QueryScope.scopedQueries(queryKeyword, topic, MAX_QUERY_VARIANTS)) {
+        for (String scoped : scopedQueries) {
             candidates.addAll(scopedAggregator.search(scoped, LIMIT_PER_PROVIDER));
         }
         return new ArrayList<>(candidates);

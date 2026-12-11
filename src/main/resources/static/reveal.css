@@ -1,0 +1,206 @@
+/*
+ * 找到結果時的揭曉特效（reveal.js）：爆炸用的 canvas、畫面震動、燃燒中的卡片。
+ * 顏色由 reveal.js 依變身型態設定：--b1 主色、--b2 次色、--b3 亮色。
+ * 特效都在文字後面（z-index -1），不擋點擊；「減少動態效果」時只留靜態的發光邊框。
+ */
+
+/* ---------- 爆炸 ---------- */
+.reveal-burst {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1500;
+  pointer-events: none;
+}
+.reveal-shake { animation: reveal-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+@keyframes reveal-shake {
+  10%, 90% { transform: translate(-2px, 1px); }
+  20%, 80% { transform: translate(4px, -2px); }
+  30%, 50%, 70% { transform: translate(-6px, 3px); }
+  40%, 60% { transform: translate(6px, -3px); }
+}
+
+/* ---------- 燃燒的卡片 ---------- */
+.result-card.burning {
+  --b1: #ff2a3d;
+  --b2: #ff7a1a;
+  --b3: #ffd23f;
+  position: relative;
+  isolation: isolate; /* .burn-fx 用 z-index -1 墊在內容後面、卡片背景前面 */
+  border-color: transparent;
+  backdrop-filter: none; /* 卡片後面的模糊會讓每一格火焰都重算，燃燒時拿掉 */
+}
+.burn-fx {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: burn-in 0.5s ease-out both;
+}
+/* 流動的火焰邊框 */
+.burn-fx::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  padding: 3px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--b1), var(--b2), var(--b3), var(--b2), var(--b1), var(--b2), var(--b3)) 0 0 / 300% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  /* 不做流動動畫：改 background-position 每一格都要重畫邊框，太耗效能；動感交給火舌和火星 */
+}
+/* 外圍閃爍的火光，內側底部一點熱度 */
+.burn-fx::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  box-shadow:
+    0 0 16px 2px var(--b1),
+    0 0 40px 6px color-mix(in srgb, var(--b2) 55%, transparent),
+    inset 0 -50px 60px -40px color-mix(in srgb, var(--b2) 45%, transparent);
+  animation: burn-flicker 0.42s ease-in-out infinite alternate; /* 只改透明度，交給 GPU */
+  will-change: opacity;
+}
+/* 名次越後面火越小 */
+.burn-rank-1 .burn-fx::after { box-shadow: 0 0 12px 1px var(--b1), 0 0 30px 4px color-mix(in srgb, var(--b2) 45%, transparent), inset 0 -40px 50px -36px color-mix(in srgb, var(--b2) 35%, transparent); }
+.burn-rank-2 .burn-fx::after, .burn-rank-3 .burn-fx::after { box-shadow: 0 0 10px 1px var(--b1), 0 0 22px 3px color-mix(in srgb, var(--b2) 35%, transparent); }
+
+/* 卡片上緣竄動的火舌（火焰類屬性才有）：兩層寬度不同的火舌錯開，看起來才不會整齊得像一排珠子 */
+.burn-tongues {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -24px;
+  height: 28px;
+  pointer-events: none;
+  transition: opacity 1.2s ease;
+}
+.burn-tongues::before,
+.burn-tongues::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  filter: blur(2px);
+  will-change: transform; /* 模糊只算一次，之後只移動圖層 */
+}
+.burn-tongues::before {
+  background:
+    radial-gradient(ellipse 7px 24px at 50% 100%, var(--b3), var(--b2) 40%, transparent 72%) 0 100% / 23px 100% repeat-x,
+    radial-gradient(ellipse 5px 15px at 50% 100%, #ffffff, var(--b3) 35%, transparent 70%) 9px 100% / 37px 70% repeat-x;
+  animation: burn-tongue 0.38s ease-in-out infinite alternate;
+}
+.burn-tongues::after {
+  background: radial-gradient(ellipse 11px 18px at 50% 100%, var(--b2), var(--b1) 45%, transparent 72%) 13px 100% / 31px 80% repeat-x;
+  opacity: 0.85;
+  animation: burn-tongue-2 0.5s ease-in-out infinite alternate;
+}
+.burn-rank-2 .burn-tongues, .burn-rank-3 .burn-tongues { height: 16px; top: -13px; }
+
+/* 粒子：預設是往上飄的火星 */
+.ember {
+  position: absolute;
+  bottom: 4px;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0, var(--b3) 35%, var(--b1) 70%, transparent 72%);
+  box-shadow: 0 0 6px var(--b2);
+  opacity: 0;
+  animation: ember-rise var(--d) ease-out var(--delay) infinite;
+  will-change: transform, opacity;
+}
+.burn-bubble .ember { /* 水：泡泡 */
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.9) 0 18%, transparent 20%);
+  border: 1.5px solid var(--b3);
+  box-shadow: 0 0 6px var(--b1);
+  width: calc(var(--s) * 1.8);
+  height: calc(var(--s) * 1.8);
+  animation-name: bubble-rise;
+}
+.burn-spark .ember { /* 電：閃爍的電光 */
+  width: 2px;
+  height: calc(var(--s) * 3);
+  border-radius: 1px;
+  background: var(--b3);
+  box-shadow: 0 0 8px var(--b1), 0 0 2px #ffffff;
+  animation-name: spark-rise;
+  animation-timing-function: steps(6);
+}
+.burn-snow .ember { /* 冰：往下飄的冰晶 */
+  bottom: auto;
+  top: 4px;
+  background: radial-gradient(circle, #ffffff 0 35%, var(--b3) 55%, transparent 70%);
+  box-shadow: 0 0 6px var(--b2);
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+}
+.burn-dust .ember { /* 重力、黑暗：緩慢上升的細塵 */
+  background: var(--b3);
+  box-shadow: 0 0 5px var(--b1);
+  animation-name: dust-rise;
+  animation-timing-function: ease-in-out;
+}
+
+/* ---------- 燒完收成餘燼：保留發光邊框，火變小、火星變少 ---------- */
+.burning.embers .burn-fx::before { opacity: 0.55; }
+.burning.embers .burn-fx::after {
+  animation: none;
+  box-shadow: 0 0 10px 0 color-mix(in srgb, var(--b1) 70%, transparent), 0 0 22px 2px color-mix(in srgb, var(--b2) 25%, transparent);
+}
+.burning.embers .burn-tongues { opacity: 0; }
+.burning.embers .ember { animation-duration: calc(var(--d) * 2); }
+.burning.embers .ember:nth-of-type(2n) { display: none; }
+/* 完全熄火（reveal.js 會把火舌和火星移除）：靜態的發光邊框，沒有任何動畫 */
+.burning.cooled .burn-fx { animation: none; }
+
+@keyframes burn-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+@keyframes burn-flicker { from { opacity: 0.75; } to { opacity: 1; } }
+@keyframes burn-tongue {
+  from { transform: scaleY(0.65) skewX(-4deg); }
+  to { transform: scaleY(1.2) skewX(5deg); }
+}
+@keyframes burn-tongue-2 {
+  from { transform: scaleY(1.1) skewX(6deg); }
+  to { transform: scaleY(0.7) skewX(-5deg); }
+}
+@keyframes ember-rise {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate(var(--drift), -150px) scale(0.3); opacity: 0; }
+}
+@keyframes bubble-rise {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  15% { opacity: 0.9; }
+  50% { transform: translate(calc(var(--drift) * 0.5), -70px) scale(1); }
+  100% { transform: translate(var(--drift), -150px) scale(1.1); opacity: 0; }
+}
+@keyframes spark-rise {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  20% { opacity: 1; }
+  40% { transform: translate(calc(var(--drift) * 0.4), -50px) rotate(25deg); opacity: 0.3; }
+  60% { opacity: 1; }
+  100% { transform: translate(var(--drift), -130px) rotate(-20deg); opacity: 0; }
+}
+@keyframes snow-fall {
+  0% { transform: translate(0, -10px) rotate(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(var(--drift), 140px) rotate(180deg); opacity: 0; }
+}
+@keyframes dust-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 0.8; }
+  100% { transform: translate(var(--drift), -110px); opacity: 0; }
+}
+
+/* 減少動態效果：不爆炸、不震動、沒有粒子，只留靜態的發光邊框 */
+@media (prefers-reduced-motion: reduce) {
+  .reveal-burst, .ember, .burn-tongues { display: none; }
+  .reveal-shake { animation: none; }
+  .burn-fx, .burn-fx::before, .burn-fx::after { animation: none !important; }
+}
