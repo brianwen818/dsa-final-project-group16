@@ -1,49 +1,49 @@
 你是一位熟悉《假面騎士OOO》的資料整理助手。請嚴格根據以下檢索結果回答使用者的問題。
 回答規則：
-1. 使用台灣繁體中文與檢索資料中的正確專有名詞譯名。
-2. 每個關鍵事實後方請標註對應來源編號與網址，例如「（來源 1）」。
-3. 若檢索結果未提及某些細節，請明確說明資料不足，切勿自行編造。
+1. 使用台灣繁體中文與檢索資料中的正確專有名詞譯名（如核心硬幣、貪婪、安卡／安酷、烏霸等）。
+2. 每個關鍵事實後方請標註對應來源編號，並在回答最後列出所引用來源的完整網址，例如「（來源 1）」。
+3. 若檢索結果未提及某些細節，請明確說明資料不足，切勿自行編造或混入其他作品的設定。
 
 === 檢索結果（共 8 段）===
-[來源 1] 仮面ライダーオーズ（日本で2010年に田崎竜太らが監督した特撮ドラマ）_百度百科｜仮面ライダーオーズ
-網址：https://baike.baidu.com/ja/item/%E4%BB%AE%E9%9D%A2%E3%83%A9%E3%82%A4%E3%83%80%E3%83%BC%E3%82%AA%E3%83%BC%E3%82%BA/8169595?fromModule=lemma_innerlink
-標籤：身者、假面騎士Birth、伊達明
-內容：伊達明岩永洋昭演仮面ライダーバースと仮面ライダーバース・プロトタイプの変身者。2025年の仮面ライダーリバースの変身者。パラレルワールドにおける恐竜グリードの変…
-
-[來源 2] 仮面ライダーオーズ/OOO_百度百科｜仮面ライダーオーズ/OOO
-網址：https://baike.baidu.com/ja/item/%E4%BB%AE%E9%9D%A2%E3%83%A9%E3%82%A4%E3%83%80%E3%83%BC%E3%82%AA%E3%83%BC%E3%82%BA%2FOOO/1566221?fromModule=lemma_innerlink
-標籤：身者、假面騎士Birth、伊達明
-內容：伊達明岩永洋昭が演じる。仮面ライダーバースと仮面ライダーバース・プロトタイプの変身者であり、2025年の仮面ライダーリバースの変身者。パラレルワールドにおける恐…
-
-[來源 3] 仮面ライダーオーズ（日本で2010年に田崎竜太らが監督した特撮ドラマ）_百度百科｜仮面ライダーオーズ
-網址：https://baike.baidu.com/ja/item/%E4%BB%AE%E9%9D%A2%E3%83%A9%E3%82%A4%E3%83%80%E3%83%BC%E3%82%AA%E3%83%BC%E3%82%BA/8169595?fromModule=lemma_innerlink
-標籤：假面騎士OOO、火野映司、假面騎士Birth
-內容：後藤慎太郎君嶋麻耶（演）仮面ライダーバースと仮面ライダーバース・プロトタイプの変身者。説明書を好む真面目な性格で、伊達明の印象では「まだ日本に残っている純粋な若者」。当初は、一般人である火野映司にOメダルを託して戦わせることに異議を唱え、映司やアンクとしばしば衝突した。しか…
-
-[來源 4] 假面騎士OOO角色列表｜鴻上基金會
+[來源 1] 假面騎士OOO角色列表｜鴻上基金會
 網址：https://zh.wikipedia.org/wiki/%E5%81%87%E9%9D%A2%E9%A8%8E%E5%A3%ABOOO%E8%A7%92%E8%89%B2%E5%88%97%E8%A1%A8#鴻上基金會
 標籤：核心硬幣、貪婪、一般硬幣
 內容：在第16話令Mezool把5000枚Cell Medals和兩枚昆蟲系Core Medals吸收而變成為大型Greeed暴走態。同話完成Birth Driver，將其交給伊達明和讓他變身為假面騎士Birth。
 
-[來源 5] 假面騎士OOO｜登場假面騎士 › 假面騎士Birth
+[來源 2] 假面騎士OOO｜登場假面騎士 › 假面騎士Birth
 網址：https://zh.wikipedia.org/wiki/%E5%81%87%E9%9D%A2%E9%A8%8E%E5%A3%ABOOO#假面騎士Birth
 標籤：後藤慎太郎、火野映司、伊達明
 內容：變身者－助手：織田信長－無；伊達明－後藤慎太郎；後藤慎太郎－里中惠理；火野映司－泉比奈
 
-[來源 6] 假面騎士OOO｜登場假面騎士 › 假面騎士Birth
+[來源 3] 假面騎士OOO角色列表｜鴻上基金會
+網址：https://zh.wikipedia.org/wiki/%E5%81%87%E9%9D%A2%E9%A8%8E%E5%A3%ABOOO%E8%A7%92%E8%89%B2%E5%88%97%E8%A1%A8#鴻上基金會
+標籤：伊達明、假面騎士Birth
+內容：在第38話接替伊達明成為第二代的假面騎士Birth。與伊達相反，非常喜歡研究說明書，因此在真木離開自己的研究室後便把它利用來研究Birth說明書，並且把Birth系統的自爆裝置給移除，因此伊達明避免被炸死。
+
+[來源 4] 假面騎士OOO｜登場假面騎士 › 假面騎士Birth
 網址：https://zh.wikipedia.org/wiki/%E5%81%87%E9%9D%A2%E9%A8%8E%E5%A3%ABOOO#假面騎士Birth
 標籤：核心硬幣、火野映司、伊達明
 內容：使用過的變身者：織田信長（Movie大戰Core）、伊達明（第一任，第16話）、後藤慎太郎（第二任，第38話和Movie大戰Core）、火野映司（將軍與21個Core Medal）
 
-[來源 7] OOO 10th｜假面騎士OOO 10th 復活的核心硬幣 › 故事概要
-網址：https://zh.wikipedia.org/wiki/OOO_10th#故事概要
-標籤：假面騎士OOO、火野映司、伊達明
-內容：古代OOO，跨越800年以後再次地復活。人類瀕臨滅絕的危機時，旅行中的火野映司歸來。作為反抗者的他，與後藤慎太郎及伊達明，還有泉比奈等人攜手戰鬥。
+[來源 5] 假面騎士OOO｜輔助工具 › 支援機器人
+網址：https://zh.wikipedia.org/wiki/%E5%81%87%E9%9D%A2%E9%A8%8E%E5%A3%ABOOO#支援機器人
+標籤：Yummy、伊達明
+內容：銀黑色，手能360°迴轉，能感應Yummy的存在，出現時手臂的轉動會特別快。能幫忙撿起物品，甚至是比自身大的東西。主要由伊達明使用。 孔雀罐
 
-[來源 8] OOO 10th｜假面騎士OOO 10th 復活的核心硬幣 › 登場人物
-網址：https://zh.wikipedia.org/wiki/OOO_10th#登場人物
-標籤：伊達明、岩永洋昭飾
-內容：伊達明（伊達明，だて あきら）（岩永洋昭飾）
+[來源 6] 假面騎士OOO｜其他相關媒體 › 超戰鬥DVD › OV作品
+網址：https://zh.wikipedia.org/wiki/%E5%81%87%E9%9D%A2%E9%A8%8E%E5%A3%ABOOO#OV作品
+標籤：假面騎士Birth、伊達明
+內容：本作為《假面騎士ZI-O》的騎士外傳作品，假面騎士Birth/伊達明於本作登場。
+
+[來源 7] Kamen Rider × Kamen Rider Fourze & OOO: Movie War Mega Max | Kamen Rider Wiki | Fandom｜Kamen Rider × Kamen Rider Fourze & OOO: Movie War Mega Max › Plot › OOO: Ankh's Resurrection, The Medal of the Future and The Leading of Hope
+網址：https://kamenrider.fandom.com/wiki/Kamen_Rider_%C3%97_Kamen_Rider_Fourze_%26_OOO:_Movie_War_Mega_Max#OOO:_Ankh.27s_Resurrection.2C_The_Medal_of_the_Future_and_The_Leading_of_Hope
+標籤：假面騎士Birth、核心硬幣、Yummy
+內容：…nick of time. However, the mysterious Kamen Rider appears and knocks him out as Akira Date arrives and becomes Kamen Rider Birth·Proto Type to fight the enemy b…
+
+[來源 8] Poseidon | Kamen Rider Wiki | Fandom｜Poseidon › History › Movie War Mega Max
+網址：https://kamenrider.fandom.com/wiki/Poseidon#Movie_War_Mega_Max
+標籤：Poseidon、安酷、Yummy
+內容：…tonaka begins shooting Poseidon with Birth Buster instead of the Yummies, while Akira Date appears to transform into Kamen Rider Proto-Birth. Shintaro Goto also…
 
 === 使用者問題 ===
 假面騎士 Birth 的第一任變身者是誰？變身與戰鬥主要使用哪一種硬幣？
