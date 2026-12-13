@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>假面騎士OOO 搜尋引擎 — 期末報告（Group 16）</title>
+<style>
+:root{
+  --red:#ff2a3d; --yellow:#ffd23f; --green:#2ee66b; --cyan:#22e5ff; --pink:#ff2fb3; --purple:#a066ff;
+  --gold:#f5c542; --ink:#f4f1ff; --dim:#b9b2d6; --panel:rgba(18,12,44,.78); --line:rgba(255,255,255,.12);
+  --c:var(--red);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#05030f;overflow:hidden;font-family:"PingFang TC","Heiti TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink)}
+#stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0}
+.slide{position:absolute;inset:0;overflow:hidden;display:none;padding:150px 130px 110px;
+  background:
+    radial-gradient(1100px 600px at 80% -10%, rgba(160,102,255,.28), transparent 60%),
+    radial-gradient(900px 500px at 0% 110%, rgba(255,42,61,.18), transparent 60%),
+    linear-gradient(180deg,#140a35 0%,#0c0726 55%,#07051a 100%);}
+.slide.active{display:block}
+/* ---------- 共用裝飾：三色條、天際線、雨 ---------- */
+.slide::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;
+  background:linear-gradient(90deg,var(--red) 0 33.3%,var(--yellow) 33.3% 66.6%,var(--green) 66.6%);z-index:5}
+.skyline{position:absolute;left:0;right:0;bottom:0;height:170px;opacity:.55;pointer-events:none;z-index:0}
+.rain{position:absolute;inset:0;pointer-events:none;opacity:.10;z-index:0;
+  background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(180,200,255,.9) 22px 23px,transparent 23px 60px);}
+.slide > *:not(.skyline):not(.rain){position:relative;z-index:2}
+/* 頁首：章節硬幣 + 頁碼 */
+.hud{position:absolute!important;top:44px;left:130px;right:130px;display:flex;align-items:center;gap:18px;font-size:24px;color:var(--dim);letter-spacing:.08em}
+.medal{width:46px;height:46px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff8 0 8%,transparent 9%),radial-gradient(circle,var(--c) 0 58%,#0006 59% 64%,var(--c) 65%);
+  box-shadow:0 0 18px var(--c),inset 0 0 0 3px #0005;display:grid;place-items:center;font-weight:900;font-size:18px;color:#1a0a10}
+.hud .chap{font-weight:800;color:var(--c);text-shadow:0 0 12px var(--c)}
+.hud .num{margin-left:auto;font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;font-style:italic;font-weight:800;letter-spacing:.12em}
+.hud .num b{color:var(--yellow)}
+/* 標題：斜體金屬字＋紅色能量斜線 */
+h1.t{font-size:76px;font-weight:900;font-style:italic;line-height:1.15;letter-spacing:.02em;margin-bottom:46px;
+  background:linear-gradient(180deg,#fff 0%,#e9e4ff 55%,#a59bd0 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 0 #000a) drop-shadow(0 0 22px rgba(255,42,61,.35));display:inline-block;position:relative;padding-right:30px}
+h1.t::after{content:"";position:absolute;left:-10px;right:-40px;bottom:-14px;height:8px;border-radius:8px;transform:skewX(-30deg);
+  background:linear-gradient(90deg,transparent,var(--c) 15%,#fff 50%,var(--c) 85%,transparent);box-shadow:0 0 18px var(--c)}
+h1.t small{display:block;font-size:30px;font-style:normal;color:var(--dim);-webkit-text-fill-color:var(--dim);margin-top:10px;font-weight:600}
+.lead{font-size:36px;line-height:1.6;color:var(--ink);max-width:1600px}
+.lead b,.hl{color:var(--yellow)}
+p,li{font-size:30px;line-height:1.6}
+.dim{color:var(--dim)}
+.src{position:absolute!important;left:130px;bottom:34px;font-size:19px;color:#8f88b3}
+/* 面板 */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:30px 36px;box-shadow:0 20px 50px #0008}
+.panel.neon{border:2px solid var(--c);box-shadow:0 0 26px color-mix(in srgb,var(--c) 55%,transparent),inset 0 0 30px color-mix(in srgb,var(--c) 15%,transparent)}
+.panel h3{font-size:32px;color:var(--c);margin-bottom:12px;font-weight:900}
+.grid{display:grid;gap:30px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.formula{font-family:"Menlo","SF Mono",monospace;font-size:34px;background:#000a;border-left:6px solid var(--c);padding:22px 30px;border-radius:10px;color:#fff;line-height:1.7}
+.formula i{color:var(--yellow);font-style:normal}
+table{border-collapse:collapse;width:100%;font-size:27px}
+th,td{padding:13px 18px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+th{color:var(--yellow);font-weight:800;background:#ffffff0d}
+td code,code{font-family:"Menlo",monospace;font-size:.85em;color:var(--cyan)}
+.tag{display:inline-block;padding:4px 14px;border-radius:999px;font-size:22px;font-weight:800;border:2px solid var(--c);color:var(--c);margin-right:8px}
+.ok{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}
+/* 霓虹招牌 */
+.sign{display:inline-block;font-family:"Avenir Next","Arial Black",sans-serif;font-weight:900;font-style:italic;padding:8px 22px;border-radius:8px;letter-spacing:.06em}
+.sign.cy{color:#e8fdff;background:linear-gradient(#1f6bff,#1aa3ff);box-shadow:0 0 24px #22e5ffaa}
+.sign.pk{color:#fff;background:linear-gradient(90deg,#b81fd1,#ff2fb3);box-shadow:0 0 24px #ff2fb3aa}
+.sign.gd{color:#2a1a00;background:linear-gradient(#ffd23f,#e0a91a);box-shadow:0 0 24px #ffd23f99}
+/* 截圖 */
+.shot{border-radius:14px;border:2px solid #ffffff2a;box-shadow:0 24px 60px #000c,0 0 0 6px #0006;display:block;max-width:100%}
+.shot-cap{font-size:22px;color:var(--dim);margin-top:12px}
+/* 流程 */
+.flow{display:flex;align-items:stretch;gap:0}
+.flow .st{flex:1;padding:22px 18px;background:var(--panel);border:2px solid var(--c);border-radius:14px;text-align:center;position:relative}
+.flow .st + .st{margin-left:34px}
+.flow .st + .st::before{content:"▶";position:absolute;left:-30px;top:50%;transform:translateY(-50%);color:var(--yellow);font-size:22px}
+.flow .st b{display:block;font-family:"Avenir Next Condensed",sans-serif;font-style:italic;font-size:26px;color:var(--c)}
+.flow .st span{font-size:26px;font-weight:800}
+.flow .st em{display:block;font-style:normal;font-size:20px;color:var(--dim);margin-top:8px}
+/* 硬幣（原創 CSS 畫法） */
+.coin{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:30px;color:#1b0b0b;
+  background:radial-gradient(circle at 35% 28%,#ffffffaa 0 7%,transparent 8%),radial-gradient(circle,var(--c) 0 56%,#0005 57% 62%,var(--c) 63%);
+  box-shadow:0 0 34px var(--c),inset 0 -8px 0 #0003}
+/* 組合卡（有圖就放圖，沒圖就只有顏色——和網站相同的退回方式） */
+.combos{display:grid;grid-template-columns:repeat(7,1fr);gap:16px}
+.cc{position:relative;height:230px;border-radius:14px;overflow:hidden;border:2px solid var(--c1);
+  background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:0 0 20px color-mix(in srgb,var(--c1) 50%,transparent)}
+.cc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 10%}
+.cc span{position:absolute;left:0;right:0;bottom:0;padding:30px 12px 10px;font-weight:900;font-size:26px;background:linear-gradient(transparent,#000d)}
+.cc span i{display:block;font-size:16px;font-style:italic;color:#ddd;font-weight:600}
+/* 封面 */
+.cover{display:none;padding:0}
+.cover.active{display:block}
+.cover .hero-img{position:absolute!important;right:130px;top:130px;height:800px;border-radius:20px;box-shadow:0 0 60px #ff2a3d66,0 30px 80px #000;border:3px solid #ffd23f88}
+.cover .ttl{position:absolute!important;left:130px;top:150px;max-width:1150px}
+.big-ooo{font-family:"Avenir Next","Arial Black",sans-serif;font-weight:900;font-style:italic;font-size:250px;line-height:.9;letter-spacing:.02em;
+  background:linear-gradient(180deg,#fff 0%,#d9d3ff 45%,#7d6fb8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 8px 0 #000) drop-shadow(0 0 30px #ff2a3d88);position:relative;display:inline-block}
+.big-ooo::after{content:"";position:absolute;left:-20px;right:-60px;top:52%;height:14px;transform:skewX(-35deg) rotate(-6deg);border-radius:10px;
+  background:linear-gradient(90deg,transparent,var(--red) 20%,#fff 50%,var(--red) 80%,transparent);box-shadow:0 0 30px var(--red)}
+.scan{position:absolute!important;left:0;right:0;height:4px;background:linear-gradient(90deg,transparent,var(--red),var(--yellow),var(--green),transparent);
+  box-shadow:0 0 20px var(--yellow);animation:scan 3.2s ease-in-out infinite;z-index:3!important}
+@keyframes scan{0%{top:12%;opacity:0}15%{opacity:1}85%{opacity:1}100%{top:92%;opacity:0}}
+@media (prefers-reduced-motion:reduce){.scan{animation:none;display:none}}
+/* 變身分隔頁 */
+.henshin{display:flex!important;flex-direction:column;justify-content:center;align-items:flex-start}
+.henshin:not(.active){display:none!important}
+.henshin .jp{font-size:200px;font-weight:900;font-style:italic;color:#fff;letter-spacing:.05em;line-height:1;
+  text-shadow:0 0 30px var(--c),6px 6px 0 #000,-2px -2px 0 var(--c)}
+.henshin .sub{font-size:44px;font-weight:800;margin-top:30px}
+.speed{position:absolute!important;inset:0;z-index:1!important;opacity:.35;
+  background:repeating-conic-gradient(from 0deg at 70% 50%,transparent 0 3deg,rgba(255,255,255,.18) 3deg 3.6deg)}
+.rider-eyes{position:absolute!important;right:120px;top:50%;transform:translateY(-50%);width:640px;height:640px;z-index:2!important}
+/* 進度指示 */
+#bar{position:fixed;left:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--red),var(--yellow),var(--green));transition:width .3s;z-index:20}
+#notes{position:fixed;left:0;right:0;bottom:0;max-height:36vh;overflow:auto;background:#000e;color:#fff;font-size:18px;line-height:1.6;padding:16px 26px;display:none;z-index:30;border-top:3px solid var(--yellow)}
+#notes.on{display:block}
+.hint{position:fixed;right:14px;bottom:12px;font-size:12px;color:#fff6;z-index:25}
+@media print{
+  html,body{overflow:visible;background:#000}
+  #stage{position:static;transform:none!important;width:1920px;height:auto}
+  .slide{display:block!important;position:relative;height:1080px;page-break-after:always}
+  .henshin{display:flex!important}
+  #bar,#notes,.hint{display:none!important}
+  .scan{display:none}
+  @page{size:1920px 1080px;margin:0}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- ============ 1 封面 ============ -->
+<section class="slide cover" data-notes="開場：我們是第 16 組，題目是假面騎士OOO 搜尋引擎。課程題目叫 Let's Beat Google，我們的做法是不跟 Google 比規模，只在 OOO 這個主題上比誰找得準。">
+  <div class="rain"></div><div class="scan"></div>
+  <div class="ttl">
+    <div style="display:flex;gap:16px;margin-bottom:34px">
+      <span class="sign cy" style="font-size:30px">COIN SCANNER</span>
+      <span class="sign pk" style="font-size:30px">DESIRE 800</span>
+    </div>
+    <div style="font-size:48px;font-weight:900;letter-spacing:.1em;color:var(--yellow);text-shadow:0 0 16px #ffd23f88">假面騎士</div>
+    <div class="big-ooo">OOO</div>
+    <div style="font-size:92px;font-weight:900;font-style:italic;margin-top:10px;text-shadow:5px 5px 0 #000,0 0 26px #ff2a3d88">搜尋引擎</div>
+    <div style="font-size:40px;margin-top:30px;color:var(--dim);font-weight:700">Let's Beat Google! ── 資料結構期末專案 · <b style="color:#fff">Group 16</b></div>
+    <div style="font-size:30px;margin-top:40px;color:var(--ink)">温亮達　廖若羽　蔡妙青　劉又綺　鄭年芮</div>
+    <div style="font-size:26px;margin-top:12px;color:var(--dim)">2026 / 12 / 17 　期末 Demo</div>
+  </div>
+  <img class="hero-img" src="assets/ooo.png" alt="假面騎士OOO 塔托巴組合">
+  <div class="src">封面圖：《DETAIL OF HEROES EX 仮面ライダーオーズ》封面，版權屬 東映／石森 Pro（課堂報告引用）</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 2 目錄 ============ -->
+<section class="slide" data-notes="今天的報告照 Proposal 的順序走：主題、計分方法、系統設計、時程；再補上 Proposal 之後做的強化，最後是實測、和 LLM 的比較、還沒完成的部分。每一章用一枚核心硬幣的顏色代表。">
+  <div class="rain"></div>
+  <div class="hud"><div class="medal" style="--c:var(--gold)">★</div><span class="chap" style="--c:var(--gold)">MEDAL LIST</span><span class="num"></span></div>
+  <h1 class="t" style="--c:var(--yellow)">今天要放的 7 枚硬幣</h1>
+  <div class="grid" style="grid-template-columns:repeat(7,1fr);gap:22px;margin-top:20px">
+    <div style="text-align:center"><div class="coin" style="--c:var(--red);margin:0 auto">01</div><p style="margin-top:22px;font-weight:900">主題與動機</p><p class="dim" style="font-size:22px">Introduction</p></div>
+    <div style="text-align:center"><div class="coin" style="--c:var(--yellow);margin:0 auto">02</div><p style="margin-top:22px;font-weight:900">計分方法</p><p class="dim" style="font-size:22px">Search Tricks</p></div>
+    <div style="text-align:center"><div class="coin" style="--c:var(--green);margin:0 auto">03</div><p style="margin-top:22px;font-weight:900">系統設計</p><p class="dim" style="font-size:22px">System Design</p></div>
+    <div style="text-align:center"><div class="coin" style="--c:#c9c9d6;margin:0 auto">04</div><p style="margin-top:22px;font-weight:900">時程</p><p class="dim" style="font-size:22px">Schedule</p></div>
+    <div style="text-align:center"><div class="coin" style="--c:var(--purple);margin:0 auto">05</div><p style="margin-top:22px;font-weight:900">後續強化</p><p class="dim" style="font-size:22px">After Proposal</p></div>
+    <div style="text-align:center"><div class="coin" style="--c:var(--cyan);margin:0 auto">06</div><p style="margin-top:22px;font-weight:900">實測與 LLM</p><p class="dim" style="font-size:22px">Evaluation</p></div>
+    <div style="text-align:center"><div class="coin" style="--c:#ff8a1f;margin:0 auto">07</div><p style="margin-top:22px;font-weight:900">挑戰與未完成</p><p class="dim" style="font-size:22px">Challenges</p></div>
+  </div>
+  <div class="panel" style="margin-top:70px;--c:var(--yellow)">
+    <p>結構沿用 <b class="hl">11/05 繳交的 Proposal</b>（Introduction → Search Tricks → System Design → Schedule → Challenges），中間插入 Proposal 之後到 <b class="hl">12/11</b> 為止新增的功能。</p>
+  </div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 3 題目 ============ -->
+<section class="slide" data-chap="01 主題與動機" data-c="var(--red)" data-notes="我們的目標一句話：不管使用者輸入什麼，都找出跟這個詞、而且跟 OOO 最相關的內容。舉例搜尋貓咪，Google 會給你一般的貓咪資訊，我們要給的是 OOO 裡跟貓有關的：貓系硬幣組成的獅虎豹組合、貓系幹部卡佳里。">
+  <div class="rain"></div>
+  <h1 class="t">輸入任何詞，都接回《假面騎士OOO》<small>Introduction · 我們要做的事</small></h1>
+  <div class="grid g2" style="margin-top:10px;align-items:stretch">
+    <div class="panel" style="--c:#8f88b3">
+      <h3>一般搜尋：「貓咪」</h3>
+      <p class="dim">貓咪品種、飼養、可愛影片……</p>
+      <p class="dim" style="margin-top:12px">和 OOO 沒有關係</p>
+    </div>
+    <div class="panel neon">
+      <h3>我們的搜尋：「貓咪」</h3>
+      <p>→ 貓系核心硬幣組成的 <b class="hl">獅虎豹組合</b></p>
+      <p>→ 貓系貪婪幹部 <b class="hl">卡佳里</b></p>
+      <p>→ 第 13 集的 <b class="hl">暹羅貓 Yummy</b></p>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:36px">
+    <p>系統會：<b class="hl">①</b> 自己找候選網站　<b class="hl">②</b> 爬子頁面、計分　<b class="hl">③</b> 依資料完整度重新排名　<b class="hl">④</b> 附上「為什麼相關」的段落　<b class="hl">⑤</b> 自動擴充關鍵字再搜一次　<b class="hl">⑥</b> 做成網站，並和 LLM 比較</p>
+  </div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 4 為什麼選 ============ -->
+<section class="slide" data-chap="01 主題與動機" data-c="var(--red)" data-notes="選 OOO 第一個理由是童年回憶，但它剛好會碰到三個搜尋的難題：同一個東西很多名字、同一個詞指不同東西、作品之間互相客串。這三個問題後面的計分方法都會一一處理。">
+  <div class="rain"></div>
+  <h1 class="t">童年回憶，剛好也是三個搜尋難題<small>為什麼選這個主題</small></h1>
+  <div class="grid g3">
+    <div class="panel neon" style="--c:var(--red)"><h3>① 一個東西，很多名字</h3><p>アンク ＝ 安酷 ＝ 安卡 ＝ Ankh</p><p class="dim" style="margin-top:14px">Proposal 時的關鍵字表：<b class="hl">22 個概念、82 種中日英寫法</b>，必須合併計數</p></div>
+    <div class="panel neon" style="--c:var(--yellow)"><h3>② 一個詞，指不同東西</h3><p>「安卡」會誤中土耳其首都<b class="hl">安卡拉</b></p><p class="dim" style="margin-top:14px">Stage 1 實測：安卡拉條目被算出 4 次「安酷」</p></div>
+    <div class="panel neon" style="--c:var(--green)"><h3>③ 作品互相客串</h3><p>「假面騎士W」條目提到 OOO <b class="hl">18 次</b>，但主題不是 OOO</p><p class="dim" style="margin-top:14px">只數次數的公式分不出來</p></div>
+  </div>
+  <div class="panel" style="margin-top:40px;--c:var(--cyan)">
+    <p><b style="color:var(--cyan)">要贏 Google 的是哪一點：</b>不比規模，只比「查 OOO 資料時，<b class="hl">內容最完整的頁面有沒有排在最前面</b>」。</p>
+  </div>
+  <div class="src">資料來源：Group16 Proposal（2026/10/30）第 1 節</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 5 流程 ============ -->
+<section class="slide" data-chap="01 主題與動機" data-c="var(--red)" data-notes="整個專案分 6 個 Stage，一層疊一層：先能幫單頁計分，再幫整個網站計分，再自己找網址，再自動擴充關鍵字，最後上線、和 LLM 比較。我們 6 個 Stage 都完成了。">
+  <div class="rain"></div>
+  <h1 class="t">6 個 Stage，一層一層變身<small>整體流程</small></h1>
+  <div class="flow" style="margin-top:30px">
+    <div class="st" style="--c:var(--red)"><b>STAGE 1</b><span>單頁計分</span><em>抽正文、同義詞合併、統計權重</em></div>
+    <div class="st" style="--c:#ff8a1f"><b>STAGE 2</b><span>網站計分</span><em>BFS 建樹、後序走訪加總</em></div>
+    <div class="st" style="--c:var(--yellow)"><b>STAGE 3</b><span>自己找網址</span><em>多來源搜尋、去重合併</em></div>
+    <div class="st" style="--c:var(--green)"><b>STAGE 4</b><span>關鍵字擴充</span><em>斷詞、TF-IDF、共現圖</em></div>
+    <div class="st" style="--c:var(--cyan)"><b>STAGE 5</b><span>網站上線</span><em>Spring Boot＋網頁</em></div>
+    <div class="st" style="--c:var(--purple)"><b>STAGE 6</b><span>和 LLM 比較</span><em>RAG Prompt、15 題評分</em></div>
+  </div>
+  <div class="grid g2" style="margin-top:56px">
+    <div class="panel"><h3 style="--c:var(--yellow);color:var(--yellow)">目標一：用到課堂所學</h3><p>繼承、字串搜尋、Stack、Queue、樹、Heap、DP 都在專案裡實際用上</p></div>
+    <div class="panel"><h3 style="color:var(--green)">目標二：在課堂所學上延伸</h3><p>BFS 自動建樹取代手動 addChild、自己實作 TF-IDF、Boyer-Moore、LCS 錯字更正</p></div>
+  </div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 6 權重 ============ -->
+<section class="slide" data-chap="02 計分方法" data-c="var(--yellow)" data-notes="計分分三層。第一層是關鍵字權重：哪些詞收進來由人決定，權重由程式算。我們拿日版、台版維基的 OOO 條目，和其他 6 部假面騎士的條目比，越是 OOO 專屬的詞權重越高，範圍 1 到 5。沒用一般 IDF 是因為其他作品會客串提到 OOO，コアメダル會被壓到第 109 名。">
+  <div class="rain"></div>
+  <h1 class="t">第 1 層：關鍵字權重由統計決定，不憑感覺<small>Search Tricks 2.1</small></h1>
+  <div class="grid" style="grid-template-columns:1.25fr 1fr;gap:40px">
+    <div>
+      <div class="formula">spec(k) = f<sub>OOO</sub>(k) / ( f<sub>OOO</sub>(k) + f<sub>bg</sub>(k) )<br>a(k) = ( 1 + ln c(k) ) × spec(k) × β<sub>lead</sub>(k)<br><i>w(k) = 1 + 4 × s(k)</i>　→ 落在 1～5</div>
+      <p class="dim" style="margin-top:24px;font-size:26px">f<sub>bg</sub>：其他 6 部假面騎士條目的平均詞頻；β：出現在導言時為 1.2；s(k)：日版、台版兩邊正規化後平均</p>
+    </div>
+    <div class="panel neon">
+      <h3>算出來的權重</h3>
+      <table><tr><td>假面騎士OOO</td><td class="hl">5.0</td></tr><tr><td>核心硬幣</td><td class="hl">4.5</td></tr><tr><td>安酷</td><td class="hl">4.4</td></tr><tr><td>泉比奈（最低）</td><td class="hl">2.6</td></tr></table>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:36px;--c:var(--red)"><p><b class="bad">為什麼不用一般的 IDF？</b>　其他作品會客串提到 OOO 的核心詞，用 IDF 時「コアメダル」被壓到<b class="hl">第 109 名</b>。</p></div>
+  <div class="src">資料來源：Proposal 2.1；data/keywords.txt 由 cli/KeywordSeedAnalyzer 產生</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 7 單頁分數 ============ -->
+<section class="slide" data-chap="02 計分方法" data-c="var(--yellow)" data-notes="第二層是單頁分數，權重乘上出現次數加總。準不準主要看次數怎麼數：用 Stack 只數正文、全形半形統一、長的寫法優先、英文要看字界、安卡拉這種排除詞只佔位置不加分。之後我們把逐一 indexOf 換成課堂教的 Boyer-Moore。">
+  <div class="rain"></div>
+  <h1 class="t">第 2 層：單頁分數，重點在「怎麼數」<small>Search Tricks 2.2</small></h1>
+  <div class="formula" style="max-width:900px">S(p) = Σ<sub>k∈K</sub> <i>w(k)</i> × c(k, p)</div>
+  <div class="grid g3" style="margin-top:40px">
+    <div class="panel"><h3>只數正文</h3><p>用 <b class="hl">Stack</b> 跳過巢狀的 nav、footer、svg；標籤沒關好也能恢復</p></div>
+    <div class="panel"><h3>長的寫法優先</h3><p>比對到的位置用 <b class="hl">boolean[]</b> 標記，「假面騎士OOO」不會再被算成「OOO」</p></div>
+    <div class="panel"><h3>排除詞</h3><p>「安卡拉」權重 0，只佔位置不加分；英數寫法要檢查前後字界</p></div>
+    <div class="panel"><h3>正規化</h3><p>全形轉半形、忽略大小寫、移除漢字與假名之間的空白</p></div>
+    <div class="panel neon" style="grid-column:span 2;--c:var(--purple)"><h3>Proposal 之後：換成 Boyer-Moore</h3><p><code>WordCounter</code> 用課堂的 Boyer-Moore（last-occurrence 表）找每個寫法的位置；中文字母表很大，last 表用 <b class="hl">HashMap</b></p></div>
+  </div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 8 網站分數 ============ -->
+<section class="slide" data-chap="02 計分方法" data-c="var(--yellow)" data-notes="第三層把單頁分數加成網站分數，越深的子頁面打越多折，每深一層乘 0.5，用後序走訪從葉子往上加。實際結果日文維基第一。萌娘百科首頁的單頁分只有中文維基四分之一，整站分數卻只差約 4%，這就是看整個網站涵蓋程度的意義。">
+  <div class="rain"></div>
+  <h1 class="t">第 3 層：整個網站一起算<small>Search Tricks 2.3 · 樹與後序走訪</small></h1>
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:44px">
+    <div>
+      <div class="formula">Site(r) = Σ<sub>v∈T<sub>r</sub></sub> S(v) × <i>0.5<sup>depth(v)</sup></i></div>
+      <p style="margin-top:28px">子節點先算完再往上加總（<b class="hl">後序走訪</b>）；每個節點最多展開 5 個子頁面，讓 15 頁的額度能長到第 2 層。</p>
+      <svg viewBox="0 0 700 260" style="width:100%;margin-top:20px">
+        <g stroke="#ffd23f" stroke-width="3" fill="none"><path d="M350 50 L150 150 M350 50 L350 150 M350 50 L550 150 M150 150 L80 230 M150 150 L220 230 M550 150 L620 230"/></g>
+        <g font-size="22" font-weight="800" text-anchor="middle" fill="#fff">
+          <circle cx="350" cy="50" r="34" fill="#ff2a3d"/><text x="350" y="58">根</text>
+          <circle cx="150" cy="150" r="28" fill="#c79a12"/><text x="150" y="158">×.5</text>
+          <circle cx="350" cy="150" r="28" fill="#c79a12"/><text x="350" y="158">×.5</text>
+          <circle cx="550" cy="150" r="28" fill="#c79a12"/><text x="550" y="158">×.5</text>
+          <circle cx="80" cy="230" r="22" fill="#1f9a4c"/><text x="80" y="237" font-size="17">×.25</text>
+          <circle cx="220" cy="230" r="22" fill="#1f9a4c"/><text x="220" y="237" font-size="17">×.25</text>
+          <circle cx="620" cy="230" r="22" fill="#1f9a4c"/><text x="620" y="237" font-size="17">×.25</text>
+        </g>
+      </svg>
+    </div>
+    <div class="panel neon">
+      <h3>實際執行（每棵樹 15 頁）</h3>
+      <table>
+        <tr><th>網站</th><th>Site(r)</th><th>0 分頁</th><th>名次</th></tr>
+        <tr><td>日文維基</td><td>7,571.35</td><td>6</td><td class="hl">1</td></tr>
+        <tr><td>中文維基</td><td>2,159.50</td><td>12</td><td class="hl">2</td></tr>
+        <tr><td>萌娘百科</td><td>2,068.35</td><td>3</td><td class="hl">3</td></tr>
+      </table>
+      <p style="margin-top:20px;font-size:26px">萌娘百科首頁單頁分只有中文維基的 <b class="hl">1/4</b>，整站分數卻只差約 <b class="hl">4%</b>：這就是「整體涵蓋程度」。</p>
+    </div>
+  </div>
+  <div class="src">資料來源：Proposal 2.3（Stage 2 實測）</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 9 查詢詞與擴充 ============ -->
+<section class="slide" data-chap="02 計分方法" data-c="var(--yellow)" data-notes="Proposal 時有個問題：不管查什麼，都用同一組 22 個詞計分，所以查核心硬幣跟查鴻上基金會第一名一樣。後來讓查詢詞進入計分，多個詞時乘上涵蓋比例。Stage 4 的擴充詞也改成乘上專屬程度，貓咪擴充出外科、暹羅貓，正好是第 13 集。核心硬幣則寧可不擴充也不加雜訊。">
+  <div class="rain"></div>
+  <h1 class="t">讓「你查的詞」也進入計分<small>Search Tricks 2.5 的計畫 → 已實作</small></h1>
+  <div class="grid g2" style="gap:40px">
+    <div class="panel neon">
+      <h3>查詢詞 × 涵蓋比例</h3>
+      <p>「安卡 結局」每個詞分開比對，分數乘上 <b class="hl">cov</b>：兩個詞都提到的頁面排前面</p>
+      <p class="dim" style="margin-top:14px;font-size:26px">解決 Proposal 時「查核心硬幣、查鴻上基金會，第一名都是同一份角色列表」的問題</p>
+    </div>
+    <div class="panel neon" style="--c:var(--green)">
+      <h3>Stage 4 擴充詞</h3>
+      <div class="formula" style="font-size:26px;--c:var(--green)">score(x) = spec(x) × Σ co(k,x) × ln(N/df(x)+1)</div>
+      <p style="margin-top:14px;font-size:26px">權重 = 1 + 1.5 × 相關度，最高 2.5，<b class="hl">低於原關鍵字最低的 2.6</b>，不會喧賓奪主</p>
+    </div>
+  </div>
+  <table style="margin-top:36px">
+    <tr><th>查詢</th><th>早期擴充詞</th><th>現在的擴充詞</th></tr>
+    <tr><td>貓咪</td><td class="dim">外科、卡扎裡、TORAI、压力、腹時門、始行…</td><td><b class="hl">外科、シャム、暹羅貓</b>（第 13 集〈暹羅貓‧壓力‧天才外科醫師〉）</td></tr>
+    <tr><td>核心硬幣</td><td class="dim">聲稱、對戰鵺、新造（都只來自 1 頁）</td><td><b class="ok">不擴充</b>：寧可不擴充，也不加雜訊</td></tr>
+  </table>
+  <div class="src">資料來源：stage4-report 修正紀錄（11/05）、2026-12-10-report 第 3 節</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 10 系統設計 ============ -->
+<section class="slide" data-chap="03 系統設計" data-c="var(--green)" data-notes="系統是一個 Java Maven 專案，按功能分 package，依賴只能由上往下。每一層都透過介面對外，所以各 Stage 可以先用假實作同時開發。網站只呼叫 SearchEngine，底層換演算法時前端不用改。">
+  <div class="rain"></div>
+  <h1 class="t">分層設計：依賴只能由上往下<small>System Design 3.1</small></h1>
+  <div class="grid" style="grid-template-columns:560px 1fr;gap:50px;align-items:start">
+    <div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="panel" style="padding:14px 26px;border-left:8px solid var(--cyan)"><b style="font-size:30px">web</b> <span class="dim" style="font-size:22px">網站、API、排隊與快取</span></div>
+        <div class="panel" style="padding:14px 26px;border-left:8px solid var(--red)"><b style="font-size:30px">engine</b> <span class="dim" style="font-size:22px">SearchEngine 總入口</span></div>
+        <div class="panel" style="padding:14px 26px;border-left:8px solid var(--green)"><b style="font-size:30px">semantic</b> <span class="dim" style="font-size:22px">斷詞、TF-IDF、擴充</span></div>
+        <div class="panel" style="padding:14px 26px;border-left:8px solid var(--yellow)"><b style="font-size:30px">search</b> <span class="dim" style="font-size:22px">找網址、查詢理解、橋接</span></div>
+        <div class="panel" style="padding:14px 26px;border-left:8px solid #ff8a1f"><b style="font-size:30px">tree</b> <span class="dim" style="font-size:22px">BFS 建樹、網站排名</span></div>
+        <div class="panel" style="padding:14px 26px;border-left:8px solid var(--pink)"><b style="font-size:30px">scoring</b> <span class="dim" style="font-size:22px">計數與計分</span></div>
+        <div class="panel" style="padding:14px 26px;border-left:8px solid var(--purple)"><b style="font-size:30px">fetch → model</b> <span class="dim" style="font-size:22px">抓網頁、快取、資料物件</span></div>
+      </div>
+    </div>
+    <div>
+      <img class="shot" src="assets/search-flow.png" alt="一次搜尋的流程圖" style="max-height:650px;margin:0 auto;background:#fff">
+      <div class="shot-cap">一次搜尋的流程（含關鍵字擴充迴圈）· Proposal 圖 3.1</div>
+    </div>
+  </div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 11 類別圖 ============ -->
+<section class="slide" data-chap="03 系統設計" data-c="var(--green)" data-notes="這是類別圖總覽，畫法跟老師範例一樣：先看前後端總覽，再分層。各介面都有 FakeXxx 假實作，所以每個 Stage 可以同時開工。">
+  <div class="rain"></div>
+  <h1 class="t">類別圖總覽<small>System Design 3.2 · 每層透過介面對外，各有假實作可先開工</small></h1>
+  <img class="shot" src="assets/overview.png" alt="類別圖總覽" style="height:720px;margin:0 auto;background:#fff">
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 12 資料結構對照 ============ -->
+<section class="slide" data-chap="03 系統設計" data-c="var(--green)" data-notes="這張是課堂內容對照。左邊是 Proposal 時就規劃的，右邊是後來加上去的：Boyer-Moore、LCS 動態規劃做錯字、Queue 做生物分類的 BFS、Heap 取最相近的詞、LinkedHashMap 做 LRU 快取。">
+  <div class="rain"></div>
+  <h1 class="t" style="margin-bottom:30px">課堂學的資料結構，都用在哪裡<small>3.4 資料結構對照（含 Proposal 之後新增）</small></h1>
+  <div class="grid g2" style="gap:36px;font-size:24px">
+    <table style="font-size:24px">
+      <tr><th>資料結構</th><th>用在哪裡</th></tr>
+      <tr><td>Stack</td><td>抽正文，處理巢狀 nav／footer</td></tr>
+      <tr><td>HashMap</td><td>寫法 → 關鍵字、網址快取</td></tr>
+      <tr><td>字串搜尋＋boolean[]</td><td>長的寫法優先</td></tr>
+      <tr><td>樹＋後序走訪</td><td>網站總分</td></tr>
+      <tr><td>Queue（BFS）＋HashSet</td><td>自動建樹、不重複爬</td></tr>
+      <tr><td>介面與多型</td><td>SearchProvider 等 5 個介面</td></tr>
+      <tr><td>LinkedHashSet</td><td>多來源去重且保留順序</td></tr>
+      <tr><td>PriorityQueue＋鄰接表</td><td>共現圖取 Top-K 擴充詞</td></tr>
+    </table>
+    <div class="panel neon" style="--c:var(--purple)">
+      <h3>Proposal 之後新增</h3>
+      <table>
+        <tr><td><b>Boyer-Moore</b></td><td>關鍵字計數；一次比對 26 種攻擊字串</td></tr>
+        <tr><td><b>LCS 動態規劃</b></td><td>錯字相似度，只留兩列，空間 O(m)</td></tr>
+        <tr><td><b>Queue＋BFS</b></td><td>生物分類樹往上找最近的硬幣類別</td></tr>
+        <tr><td><b>Heap（大小 k）</b></td><td>「你是不是要找」取最相近的 k 個</td></tr>
+        <tr><td><b>LinkedHashMap</b></td><td>LRU 搜尋結果快取</td></tr>
+        <tr><td><b>ConcurrentHashMap</b></td><td>相同查詢合併、平行爬取的網頁快取</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="src">資料來源：Proposal 3.4、2026-12-10-report 第 2 節、commit 1085674</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 13 時程 ============ -->
+<section class="slide" data-chap="04 時程" data-c="#c9c9d6" data-notes="時程表：Stage 0 到 4 都在原定期限前或附近完成，Stage 2 有在 10/31 修正。Stage 5 和 6 比原定晚，12 月才完成，因為 Proposal 之後我們把很多時間花在讓搜尋更穩、更能接住任意輸入。Stage 6 的評分目前 ChatGPT、Gemini 已完成，DeepSeek 還沒。">
+  <div class="rain"></div>
+  <h1 class="t">時程：計畫 vs 實際<small>Schedule</small></h1>
+  <table>
+    <tr><th>Stage</th><th>負責人</th><th>原定</th><th>實際完成</th><th>狀態</th></tr>
+    <tr><td>0 專案骨架、1 單頁排名</td><td>温亮達</td><td>10/22</td><td>10/22</td><td class="ok">✔ 完成</td></tr>
+    <tr><td>2 網站排名</td><td>廖若羽</td><td>10/27</td><td>10/27（10/31 修正）</td><td class="ok">✔ 完成</td></tr>
+    <tr><td>3 自主找網址</td><td>劉又綺、鄭年芮</td><td>11/01</td><td>10/28</td><td class="ok">✔ 完成</td></tr>
+    <tr><td>4 語意擴充</td><td>蔡妙青</td><td>11/12</td><td>11/01（11/05 修正）</td><td class="ok">✔ 完成</td></tr>
+    <tr><td>5 網站上線</td><td>劉又綺、鄭年芮（程式組支援）</td><td>11/19</td><td>12/09</td><td class="ok">✔ 完成<span class="warn">（公開部署待定）</span></td></tr>
+    <tr><td>6 LLM 比較</td><td>劉又綺、鄭年芮</td><td>11/26</td><td>12/10～12/11</td><td class="warn">◐ 2/3 個模型已評分</td></tr>
+    <tr><td>強化與網站演出</td><td>全組</td><td>—</td><td>12/10</td><td class="ok">✔ 完成</td></tr>
+  </table>
+  <div class="src">資料來源：Proposal 第 4 節、各 stage-report「實際完成日期」、GitHub main 提交紀錄（至 a9cb775，12/11）</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 14 變身分隔頁 ============ -->
+<section class="slide henshin" data-chap="05 後續強化" data-c="var(--purple)" data-notes="Proposal 交出去之後，我們做了很多強化，主題是：使用者輸入什麼都要接得住。">
+  <div class="speed"></div>
+  <svg class="rider-eyes" viewBox="0 0 640 640" aria-hidden="true"><use href="#eyes"/></svg>
+  <div class="sign gd" style="font-size:32px;margin-bottom:30px">AFTER PROPOSAL</div>
+  <div class="jp">変身！</div>
+  <div class="sub">Proposal 之後：<span class="hl">輸入什麼都接得住</span></div>
+  <p class="dim" style="font-size:30px;margin-top:18px">任意輸入 · 攔截與橋接 · 聯想 · 必殺技 · 速度</p>
+</section>
+
+<!-- ============ 15 任意輸入 ============ -->
+<section class="slide" data-chap="05 後續強化" data-c="var(--purple)" data-notes="第一件事是看懂各種輸入：多個詞分開比對、輸入一半也能對到完整名稱、錯字用 LCS 相似度更正、問句會抽出關鍵詞、只支援中英文，其他語言放必殺技。">
+  <div class="rain"></div>
+  <h1 class="t">看得懂各種輸入<small>2026-12-10 · 任意輸入強化</small></h1>
+  <table>
+    <tr><th>情況</th><th>輸入</th><th>系統怎麼處理</th></tr>
+    <tr><td>多個詞</td><td>安卡 結局</td><td>每個詞分開比對，同時提到兩個詞的排前面</td></tr>
+    <tr><td>只打一部分</td><td>塔托巴</td><td>視為「塔托巴組合（TaToBa COMBO）」的一部分</td></tr>
+    <tr><td>錯字</td><td>火野英司</td><td><b>LCS</b> 相似度 ≥ 0.75 自動更正為 <b class="hl">火野映司</b>；較短的只給「你是不是要找」</td></tr>
+    <tr><td>問句</td><td>安卡最後怎麼了？／Who is Ankh?</td><td>抽成「安卡 最後」／「Ankh」再搜尋</td></tr>
+    <tr><td>語言</td><td>고양이、кошка</td><td>只支援中文、英文（加上 OOO 日文名，例如アンク）；其他語言放必殺技「<b class="hl">雙語封印飛踢</b>」</td></tr>
+    <tr><td>髒資料</td><td>全形、隱形字元、超長</td><td>全形轉半形、移除控制字元、最多 100 字（不切斷 emoji）</td></tr>
+  </table>
+  <div class="src">資料來源：2026-12-10-report 第 1 節</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 16 攔截與橋接 ============ -->
+<section class="slide" data-chap="05 後續強化" data-c="var(--purple)" data-notes="我們先離線測了 27 種刁鑽輸入，安全上沒有漏洞，但攻擊字串、亂打還是會花一兩分鐘去搜尋。所以搜尋前加兩層：攔截層零秒回覆，橋接層把 emoji、數字、長得像的字轉成 OOO 的詞，例如老鷹老虎蚱蜢三個 emoji 就是塔托巴組合。">
+  <div class="rain"></div>
+  <h1 class="t">搜尋前的兩道關卡<small>先測 27 種刁鑽輸入，再加攔截與橋接</small></h1>
+  <div class="grid g2" style="gap:40px">
+    <div class="panel neon" style="--c:var(--red)">
+      <h3>攔截 InputGuard：不連網、零秒回覆</h3>
+      <p>攻擊字串、提示詞注入、髒話、只有注音、亂打</p>
+      <p class="dim" style="font-size:24px;margin:10px 0 16px">&lt;script&gt;、' OR 1=1 --、ignore previous instructions、asdfghjkl、ㄅㄆㄇ</p>
+      <p>→ <b class="hl">0.01～0.04 秒</b>回覆，各有一招必殺技；前三種畫面顯示「（已隱藏）」</p>
+      <p class="dim" style="font-size:24px;margin-top:10px">用 Boyer-Moore 一次比對 26 個攻擊片段</p>
+    </div>
+    <div class="panel neon" style="--c:var(--green)">
+      <h3>橋接 QueryBridge：轉成 OOO 的詞</h3>
+      <table>
+        <tr><td style="font-size:40px">🦅🐯🦗</td><td>→ <b class="hl">塔托巴組合</b>（9 個網站有段落）</td></tr>
+        <tr><td style="font-size:40px">🍦</td><td>→ 冰棒（安卡最愛）</td></tr>
+        <tr><td>13</td><td>→ 第 13 話（4 個網站有段落）</td></tr>
+        <tr><td>0OO、ООО</td><td>→ OOO（長得像的字）</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="src">資料來源：2026-12-10-report 1.1 節（實測數字）</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 17 聯想 ============ -->
+<section class="slide" data-chap="05 後續強化" data-c="var(--purple)" data-notes="再來是跟 OOO 完全無關的詞。動物用 Wikidata 的生物分類往上走，用 Queue 做 BFS，第一個碰到的硬幣類別就是答案：狗到犬科到食肉目，就是獅虎豹組合。人名或東西就找大家會聯想到的詞：Taylor Swift 聯想到歌手，OOO 裡就找到主題曲的演唱資料。真的接不上，最後才用慾望保底，因為想要任何東西都是一種慾望。">
+  <div class="rain"></div>
+  <h1 class="t">和 OOO 無關的詞，也接得回來<small>類別表 → 生物分類樹 → 聯想詞 → 慾望保底</small></h1>
+  <div class="grid g2" style="gap:40px">
+    <div class="panel neon" style="--c:var(--yellow)">
+      <h3>生物分類樹（Queue＋BFS）</h3>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:32px;font-weight:800;margin:16px 0">
+        <span>狗</span><span class="hl">→</span><span>犬科</span><span class="hl">→</span><span>食肉目</span><span class="hl">→</span><span style="color:var(--yellow);text-shadow:0 0 14px #ffd23f">獅虎豹組合</span>
+      </div>
+      <p style="font-size:26px">從 Wikidata 的物種一層層往上（P171），<b class="hl">最近的祖先最先被碰到</b>，所以鳥類不會被判成恐龍</p>
+      <p class="dim" style="font-size:24px;margin-top:10px">蟑螂 → 蜚蠊目 → 昆蟲 → 鍬螳蝗組合；鯊魚 → 軟骨魚</p>
+    </div>
+    <div class="panel neon" style="--c:var(--pink)">
+      <h3>大家會聯想到的詞（Wikidata）</h3>
+      <table>
+        <tr><th>查詢</th><th>聯想到</th><th>OOO 裡找到</th></tr>
+        <tr><td>Taylor Swift</td><td>歌手</td><td>主題曲的作詞、作曲、演唱</td></tr>
+        <tr><td>周杰倫</td><td>演員</td><td>渡部秀飾演火野映司</td></tr>
+        <tr><td>披薩</td><td>義大利</td><td>第 29–30 集義大利主題</td></tr>
+        <tr><td>台北101</td><td>台灣</td><td>安卡的台灣配音員</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:30px"><p>都接不上時 → 「想要 X 也是一種<b class="hl">慾望</b>」，附上貪婪怪人把慾望化作硬幣的段落。這一步也接不上時（12/10 新增），改列出<b class="hl">假面騎士</b>相關網站。</p></div>
+  <div class="src">資料來源：2026-12-10-report 第三、四輪；commit 24cb7e2</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 18 14 個日常詞 ============ -->
+<section class="slide" data-chap="05 後續強化" data-c="var(--purple)" data-notes="我們請組員給了 14 個日常詞，在真實網站各跑三輪。像蟑螂，第一輪找到的是公仔商品頁，優化後走分類樹接到鍬螳蝗組合，時間也從 37 秒變 5 秒。桌子、便利商店這種劇中真的沒有的，就誠實走到保底。">
+  <div class="rain"></div>
+  <h1 class="t">組員出題：14 個日常詞實測<small>真實網站各跑三輪（節錄）</small></h1>
+  <table>
+    <tr><th>詞</th><th>第一輪</th><th>優化後</th><th>秒數</th></tr>
+    <tr><td>恐龍</td><td>直接找到翼角暴組合</td><td>同左</td><td>35 → <b class="hl">14</b></td></tr>
+    <tr><td>午餐</td><td>類別表 → 多國料理店</td><td>同左</td><td>92 → <b class="hl">39</b></td></tr>
+    <tr><td>蟑螂</td><td class="dim">公仔商品頁</td><td>蟑螂 → 蜚蠊目 → 昆蟲 → <b>鍬螳蝗組合</b></td><td>37 → <b class="hl">5</b></td></tr>
+    <tr><td>雞肉本家</td><td class="dim">慾望保底</td><td>拆出「雞肉」→ 食物 → <b>多國料理店</b></td><td>23 → <b class="hl">5</b></td></tr>
+    <tr><td>資管</td><td class="dim">慾望保底</td><td>資源管理 →「安卡是硬幣的<b>管理者</b>」</td><td>83 → <b class="hl">10</b></td></tr>
+    <tr><td>程式</td><td class="dim">另一部作品的「病毒程式」</td><td>「在第 14 話尾把假面騎士 Birth 的<b>程式</b>完成」</td><td>41 → <b class="hl">9</b></td></tr>
+    <tr><td>書包</td><td class="dim">文件套商品頁</td><td>聯想到日本 →「OOO 是日本東映製作」</td><td>19 → <b class="hl">3</b></td></tr>
+    <tr><td>桌子、便利商店</td><td class="dim">—</td><td>劇中沒有對應，<b class="ok">誠實走到保底</b></td><td>121 → 32／140 → 24</td></tr>
+  </table>
+  <div class="src">資料來源：2026-12-10-report 第五、六輪</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 19 必殺技與變身 ============ -->
+<section class="slide" data-chap="05 後續強化" data-c="var(--purple)" data-notes="回答不出來的時候不是冷冰冰的錯誤訊息，而是依原因放不同必殺技：外語是雙語封印飛踢、攻擊字串是防禦結界、錯字是錯字矯正光束。組員還加上了變身影片：搜尋時播變身，成功接必殺技，失敗接爆炸，點組合卡片就先播那個型態的變身。">
+  <div class="rain"></div>
+  <h1 class="t">搜尋就是一場變身<small>必殺技（搜不到的原因）＋ 變身演出（12/10 組員新增）</small></h1>
+  <div class="grid" style="grid-template-columns:1.1fr 1fr;gap:40px">
+    <div>
+      <img class="shot" src="shots/korean-crop.png" alt="輸入韓文時的必殺技畫面" onerror="this.src='shots/cat.png'">
+      <div class="shot-cap">輸入韓文「고양이」→ 必殺技「雙語封印飛踢」（最新版網站，沒有放影片素材時的畫面）</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div class="panel neon" style="--c:var(--red);padding:22px 30px"><h3 style="font-size:28px">依原因出招</h3><p style="font-size:25px">雙語封印飛踢（外語）、防禦結界（攻擊字串）、錯字矯正光束、空白硬幣重拳（找不到）、冷靜一下（髒話）……</p></div>
+      <div class="panel neon" style="--c:var(--yellow);padding:22px 30px"><h3 style="font-size:28px">變身 → 必殺技／爆炸</h3><p style="font-size:25px">按下搜尋播<b class="hl">變身</b>影片（不重複最近 3 支）；找到了接<b class="hl">必殺技</b>，找不到接<b class="bad">爆炸</b>；旁邊側欄即時顯示搜尋步驟</p></div>
+      <div class="panel neon" style="--c:var(--green);padding:22px 30px"><h3 style="font-size:28px">組合卡片</h3><p style="font-size:25px">14 張卡片，點了就搜尋那個組合，第一支先播那個型態的變身；另有主題曲背景音樂</p></div>
+    </div>
+  </div>
+  <div class="src">資料來源：2026-12-10-report、2026-12-10-media-report；影片與音樂素材版權屬東映，只放在 Demo 電腦，不進 git</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 20 速度與穩定 ============ -->
+<section class="slide" data-chap="05 後續強化" data-c="var(--purple)" data-notes="Demo 最怕卡住。我們讓搜尋排隊、相同查詢合併、結果快取，搜尋中會一直回報進度。12/10 改成最多 6 個網站同時爬、壞掉的網址記住不再重試，預設時間上限從 150 秒降到 60 秒，使用者也可以自己選時間上限。">
+  <div class="rain"></div>
+  <h1 class="t">Demo 不卡住：速度與穩定<small>Stage 5 的 Challenge：10 個網站各 15 頁，無快取至少 150 秒</small></h1>
+  <div class="grid g3">
+    <div class="panel neon" style="--c:var(--cyan)"><h3>排隊與合併</h3><p>單一工作執行緒排隊（<b class="hl">Queue</b>），相同查詢合併、<b class="hl">LRU 快取</b>；排隊滿回 503</p></div>
+    <div class="panel neon" style="--c:var(--yellow)"><h3>即時進度</h3><p>搜尋中回傳 202 與進度，側欄顯示：排隊中 → 開始搜尋 → 候選網址 → 爬取與計分</p></div>
+    <div class="panel neon" style="--c:var(--green)"><h3>平行爬取</h3><p>最多 <b class="hl">6 個網站同時爬</b>；每個網站間隔 0.5 秒、6 秒逾時；失敗網址記住 10 分鐘</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:36px">
+    <div class="panel"><h3 style="color:var(--yellow)">時間上限可以選</h3><p>預設 <b class="hl">60 秒</b>（原本 150 秒），使用者可選 15～300 秒；時間到先顯示已找到的網站，並提醒結果可能不完整</p></div>
+    <div class="panel"><h3 style="color:var(--yellow)">Demo 前預熱</h3><p><code>cli/WarmUpMain</code> 先跑過 <code>data/demo-queries.txt</code> 的查詢，網頁存進本機快取</p></div>
+  </div>
+  <div class="src">資料來源：2026-12-10-report、commit 1085674、24cb7e2</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 21 網站首頁 ============ -->
+<section class="slide" data-chap="06 實測與 LLM" data-c="var(--cyan)" data-notes="這是最新版網站的首頁：夜晚城市、霓虹招牌、三色硬幣，可以選搜尋時間上限，下面是 OOO 的組合卡片。">
+  <div class="rain"></div>
+  <h1 class="t">網站長這樣<small>OOO 資料搜尋器 · GitHub main 最新版（12/11）</small></h1>
+  <div class="grid g2" style="gap:36px">
+    <div><img class="shot" src="shots/home.png" alt="網站首頁"><div class="shot-cap">首頁：搜尋框、時間上限、試試看</div></div>
+    <div><img class="shot" src="shots/combo.png" alt="組合卡片區" onerror="this.src='shots/home.png'"><div class="shot-cap">組合與騎士卡片（Demo 電腦上會顯示各型態的圖片）</div></div>
+  </div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 22 搜尋結果 ============ -->
+<section class="slide" data-chap="06 實測與 LLM" data-c="var(--cyan)" data-notes="這是搜尋結果。上面是系統自動擴充的關鍵字，下面是最相關的回答，查詢詞會用黃色標出來，並附上出處。問句「安卡最後怎麼了」會被理解成「安卡 最後」，最相關的回答就是最終話相關的段落。">
+  <div class="rain"></div>
+  <h1 class="t">搜尋結果：附上「為什麼相關」<small>本機實測截圖（12/13）</small></h1>
+  <div class="grid g2" style="gap:36px">
+    <div><img class="shot" src="shots/cat.png" alt="搜尋貓咪的結果"><div class="shot-cap">「貓咪」：17 個網站和 OOO 相關，擴充出 外科、シャム、暹羅貓</div></div>
+    <div><img class="shot" src="shots/ankh-q.png" alt="搜尋安卡最後怎麼了的結果" onerror="this.src='shots/cat.png'"><div class="shot-cap">「安卡最後怎麼了？」→ 理解成「安卡 最後」</div></div>
+  </div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 23 前後對比 ============ -->
+<section class="slide" data-chap="06 實測與 LLM" data-c="var(--cyan)" data-notes="強化前後的對比，都是真實網路跑出來的。安卡結局原本 0 段，現在 9 個網站 27 段；塔托巴從 0 段到 7 個網站。烏伐這種錯字還是 0 段，但會建議烏霸。">
+  <div class="rain"></div>
+  <h1 class="t">強化前 vs 強化後<small>真實網路實測（2026-12-10）</small></h1>
+  <table>
+    <tr><th>查詢</th><th>強化前</th><th>強化後</th></tr>
+    <tr><td>安卡 結局</td><td class="bad">0 段</td><td><b class="hl">9 個網站、27 段</b></td></tr>
+    <tr><td>塔托巴</td><td class="bad">0 段</td><td><b class="hl">7 個網站、16 段</b></td></tr>
+    <tr><td>安卡最後怎麼了？</td><td class="bad">整句比對，幾乎找不到</td><td><b class="hl">9 個網站有段落</b>；最相關是最終話使用寄宿安卡靈魂的鷹核心硬幣變身</td></tr>
+    <tr><td>Who is Ankh?</td><td class="bad">整句比對</td><td><b class="hl">6 個網站有段落</b></td></tr>
+    <tr><td>烏伐（錯字）</td><td>0 段</td><td>0 段，建議「<b class="hl">烏霸</b>」並放出錯字矯正光束</td></tr>
+    <tr><td>核心硬幣的擴充詞</td><td class="dim">聲稱、對戰鵺、新造</td><td><b class="ok">不擴充</b>（寧可不擴充也不加雜訊）</td></tr>
+  </table>
+  <p class="dim" style="margin-top:26px;font-size:26px">新詞第一次搜尋約 35–150 秒（看要爬幾個網站，12/10 改平行爬取後預設上限 60 秒）；本機實測「貓咪」約 30 秒。</p>
+  <div class="src">資料來源：2026-12-10-report 第 3 節；「貓咪」秒數為 12/13 本機實測（網頁快取已存在）</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 24 LLM ============ -->
+<section class="slide" data-chap="06 實測與 LLM" data-c="var(--cyan)" data-notes="Stage 6 我們出了 15 題 OOO 冷門題，每題比直接問 LLM 和附上我們檢索結果再問。結果很誠實：附來源從 0 變成 100%，但正確性反而下降，因為段落被截斷或沒命中核心設定時，我們要求模型不能自己補。總分 ChatGPT 略降、Gemini 略升，差距都很小。另外這是模型自己作答再輔助初評，還沒有第二個人複核，DeepSeek 也還沒做。">
+  <div class="rain"></div>
+  <h1 class="t">Stage 6：直接問 LLM vs 附上我們的檢索結果<small>15 題 OOO 冷門題 · 每題 0–4 分（正確 0–2＋附來源 0–1＋台灣譯名 0–1）</small></h1>
+  <div class="grid" style="grid-template-columns:1.1fr 1fr;gap:44px">
+    <div class="panel">
+      <svg viewBox="0 0 760 470" style="width:100%" font-family="PingFang TC, sans-serif">
+        <g stroke="#ffffff22"><line x1="90" y1="40" x2="740" y2="40"/><line x1="90" y1="130" x2="740" y2="130"/><line x1="90" y1="220" x2="740" y2="220"/><line x1="90" y1="310" x2="740" y2="310"/><line x1="90" y1="400" x2="740" y2="400" stroke="#ffffff66"/></g>
+        <g fill="#b9b2d6" font-size="20" text-anchor="end"><text x="78" y="47">4</text><text x="78" y="137">3</text><text x="78" y="227">2</text><text x="78" y="317">1</text><text x="78" y="407">0</text></g>
+        <!-- 0..4 → 400..40 ; 每 1 分 = 90px -->
+        <rect x="130" y="130" width="110" height="270" fill="#8f88b3"/><text x="185" y="118" text-anchor="middle" fill="#fff" font-size="26" font-weight="800">3.00</text>
+        <rect x="250" y="136.3" width="110" height="263.7" fill="#22e5ff"/><text x="305" y="124" text-anchor="middle" fill="#22e5ff" font-size="26" font-weight="800">2.93</text>
+        <rect x="430" y="130" width="110" height="270" fill="#8f88b3"/><text x="485" y="118" text-anchor="middle" fill="#fff" font-size="26" font-weight="800">3.00</text>
+        <rect x="550" y="123.7" width="110" height="276.3" fill="#ffd23f"/><text x="605" y="111" text-anchor="middle" fill="#ffd23f" font-size="26" font-weight="800">3.07</text>
+        <g fill="#fff" font-size="26" font-weight="800" text-anchor="middle"><text x="245" y="440">ChatGPT</text><text x="545" y="440">Gemini</text></g>
+        <g font-size="20"><rect x="420" y="10" width="18" height="18" fill="#8f88b3"/><text x="446" y="26" fill="#ddd">直接問</text><rect x="530" y="10" width="18" height="18" fill="#22e5ff"/><text x="556" y="26" fill="#ddd">附檢索結果（RAG）</text></g>
+      </svg>
+      <p class="dim" style="font-size:22px">總分平均（0–4）；DeepSeek 尚未取得回答</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div class="panel neon" style="--c:var(--green);padding:22px 30px"><h3 style="font-size:28px">附來源：0% → 100%</h3><p style="font-size:25px">兩個模型附上可核對網址的比例都從 0 變成 1.00</p></div>
+      <div class="panel neon" style="--c:var(--red);padding:22px 30px"><h3 style="font-size:28px">正確性反而下降</h3><p style="font-size:25px">ChatGPT 2.00 → 1.07、Gemini 2.00 → 1.20：段落被截斷或沒命中核心設定時，模型依規定回報「資料不足」，不自己補</p></div>
+      <div class="panel neon" style="--c:var(--yellow);padding:22px 30px"><h3 style="font-size:28px">檢索覆蓋率提升</h3><p style="font-size:25px">15 題都有 8 段檢索結果（12/10 時 3 題為 0 段）；Gemini 有 5 題拿滿分 4 分</p></div>
+    </div>
+  </div>
+  <div class="src">資料來源：stage6-report（12/11 版）、evaluation/scoring-sheet.csv。限制：同一模型作答並輔助初評，尚未由第二位評分者複核</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 25 挑戰 ============ -->
+<section class="slide" data-chap="07 挑戰與未完成" data-c="#ff8a1f" data-notes="回頭看 Proposal 寫的挑戰：斷詞用 jieba 加自訂詞典解決；擴充偏題用專屬程度和排除表；回應時間用排隊、快取、平行爬取；反爬蟲標成無法評分；Google 對照組改成手動記錄。Aho-Corasick 最後沒有做，改用課堂的 Boyer-Moore。">
+  <div class="rain"></div>
+  <h1 class="t">Proposal 寫的挑戰，後來怎麼解<small>Challenges</small></h1>
+  <table>
+    <tr><th>挑戰</th><th>結果</th></tr>
+    <tr><td>中文斷詞、專有名詞被切碎</td><td class="ok">jieba-analysis＋以關鍵字表建自訂詞典（「假面騎士」不再被切成「假面」「騎士」）</td></tr>
+    <tr><td>擴充偏題到其他作品</td><td class="ok">擴充分數乘上專屬程度 spec(x)；至少 2 個網頁出現；其他作品排除表</td></tr>
+    <tr><td>上線後回應時間</td><td class="ok">排隊、合併、LRU 快取、進度回報、6 站平行爬取、Demo 前預熱</td></tr>
+    <tr><td>反爬蟲（403／429）</td><td class="ok">抓不到的網站標成「無法評分」，不當 0 分</td></tr>
+    <tr><td>Google 對照組被驗證碼擋</td><td class="ok">改成瀏覽器手動記錄 5 組查詢、各前 20 筆</td></tr>
+    <tr><td>Aho-Corasick</td><td class="warn">沒有做；改用課堂的 Boyer-Moore 取代 indexOf</td></tr>
+    <tr><td>LLM 評估的主觀偏差</td><td class="warn">固定 prompt 與參考答案；仍缺第二位評分者複核</td></tr>
+  </table>
+  <div class="src">資料來源：Proposal 第 5 節對照各 stage-report</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 26 未完成 ============ -->
+<section class="slide" data-chap="07 挑戰與未完成" data-c="#ff8a1f" data-notes="還沒完成的我們也列出來：贏過 Google 的 NDCG 盲評還沒填分數，所以我們不宣稱已經贏過 Google；公開部署還沒決定；DeepSeek 評分還沒做；拆單字有一半是雜訊；生物分類樹第一次查新動物會多 10 到 25 秒。">
+  <div class="rain"></div>
+  <h1 class="t">還沒完成、也還不能說的<small>誠實列出限制</small></h1>
+  <div class="grid g2" style="gap:30px">
+    <div class="panel neon" style="--c:var(--red)"><h3>還不能說「贏過 Google」</h3><p>NDCG@10 盲評表與計算工具已完成（<code>cli/NdcgEvaluator</code>），但兩位組員的評分還沒填，所以<b class="hl">還沒有結論</b></p></div>
+    <div class="panel neon" style="--c:var(--yellow)"><h3>公開部署</h3><p>Render 或 Cloudflare Tunnel 尚未決定；影片與音樂素材只在 Demo 電腦上</p></div>
+    <div class="panel neon" style="--c:var(--cyan)"><h3>LLM 比較</h3><p>DeepSeek 的回答與評分還沒做；需要第二位評分者複核</p></div>
+    <div class="panel neon" style="--c:var(--purple)"><h3>品質限制</h3><p>拆成單字時約一半是雜訊（只在完全查不到時才用）；生物分類樹查新動物約多 10～25 秒</p></div>
+  </div>
+  <div class="src">資料來源：2026-12-10-report 第 5 節、stage6-report、media-report 第 6 節</div>
+  <svg class="skyline" viewBox="0 0 1920 170" preserveAspectRatio="none"><use href="#sky"/></svg>
+</section>
+
+<!-- ============ 27 結尾 ============ -->
+<section class="slide henshin" data-c="var(--red)" data-notes="接下來直接 Demo。">
+  <div class="speed"></div>
+  <img src="assets/ooo.png" alt="假面騎士OOO" style="position:absolute;right:130px;top:140px;height:800px;border-radius:20px;border:3px solid #ffd23f88;box-shadow:0 0 60px #ff2a3d66;z-index:3">
+  <div class="sign cy" style="font-size:32px;margin-bottom:30px">SCANNING CHARGE</div>
+  <div class="jp" style="font-size:150px">Demo 開始！</div>
+  <div class="sub">謝謝聆聽 ── Group 16</div>
+  <p class="dim" style="font-size:28px;margin-top:20px">GitHub：brianwen818/dsa-final-project-group16</p>
+  <div class="combos" style="margin-top:60px;width:1100px;grid-template-columns:repeat(7,1fr)" id="combo-row"></div>
+</section>
+
+</div>
+
+<!-- 共用 SVG：夜景天際線、複眼 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="sky" viewBox="0 0 1920 170" preserveAspectRatio="none">
+      <path fill="#05030f" d="M0 170V90h60V60h50v40h40V30h70v70h30V70h60v100h20V50h80v60h40V20h60v90h50V80h40v-40h70v130h30V60h60v50h40V30h80v80h30V70h50v100h40V40h70v60h40V20h60v110h30V70h50v40h50V50h70v120h30V80h60v30h40V30h80v80h40V60h60v110z"/>
+      <g fill="#ffd23f" opacity=".7"><rect x="232" y="50" width="6" height="8"/><rect x="250" y="70" width="6" height="8"/><rect x="520" y="40" width="6" height="8"/><rect x="540" y="62" width="6" height="8"/><rect x="900" y="50" width="6" height="8"/><rect x="1180" y="60" width="6" height="8"/><rect x="1440" y="70" width="6" height="8"/><rect x="1720" y="50" width="6" height="8"/><rect x="1736" y="80" width="6" height="8"/></g>
+      <g fill="#22e5ff" opacity=".5"><rect x="380" y="45" width="6" height="8"/><rect x="1300" y="50" width="6" height="8"/><rect x="1560" y="60" width="6" height="8"/></g>
+    </symbol>
+    <!-- 原創的騎士複眼（取意，不是官方造型） -->
+    <symbol id="eyes" viewBox="0 0 640 640">
+      <defs>
+        <radialGradient id="eR" cx="40%" cy="35%"><stop offset="0" stop-color="#ff8a95"/><stop offset=".5" stop-color="#ff2a3d"/><stop offset="1" stop-color="#6b0010"/></radialGradient>
+        <radialGradient id="eG" cx="40%" cy="35%"><stop offset="0" stop-color="#b6ffcd"/><stop offset=".5" stop-color="#2ee66b"/><stop offset="1" stop-color="#0b4d22"/></radialGradient>
+        <pattern id="hex" width="22" height="19" patternUnits="userSpaceOnUse"><path d="M5.5 0h11l5.5 9.5-5.5 9.5h-11L0 9.5z" fill="none" stroke="#0004" stroke-width="1.4"/></pattern>
+      </defs>
+      <path d="M320 40 C470 40 580 150 580 320 C580 470 480 600 320 600 C160 600 60 470 60 320 C60 150 170 40 320 40Z" fill="#141022" stroke="#3a3260" stroke-width="6"/>
+      <path d="M320 150 L200 90 C150 120 110 200 130 290 C190 300 270 280 320 230Z" fill="url(#eR)"/>
+      <path d="M320 150 L200 90 C150 120 110 200 130 290 C190 300 270 280 320 230Z" fill="url(#hex)"/>
+      <path d="M320 150 L440 90 C490 120 530 200 510 290 C450 300 370 280 320 230Z" fill="url(#eG)"/>
+      <path d="M320 150 L440 90 C490 120 530 200 510 290 C450 300 370 280 320 230Z" fill="url(#hex)"/>
+      <path d="M320 70 L360 140 L320 230 L280 140Z" fill="#ffd23f" stroke="#7a5a00" stroke-width="4"/>
+      <path d="M210 380 h220 v40 h-220z M240 440 h160 v30 h-160z" fill="#2a2440"/>
+      <circle cx="320" cy="520" r="34" fill="#ff2a3d"/><circle cx="240" cy="520" r="28" fill="#ffd23f"/><circle cx="400" cy="520" r="28" fill="#2ee66b"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div id="bar"></div>
+<div id="notes"></div>
+<div class="hint">← → 換頁　F 全螢幕　N 講稿</div>
+
+<script>
+// 組合卡片：assets/kr/ 有圖就顯示（檔名和網站 logo 資料夾相同），沒有圖就只有顏色
+const COMBOS=[["塔托巴","TaToBa","01-Tatoba.jpeg","#ff2a3d","#2ee66b"],["鍬螳蝗","GataKiriBa","02-Gatakiriba.jpeg","#2ee66b","#0b6b30"],["獅虎豹","LaToraTah","03-Latorartar.jpeg","#ffd23f","#b8860b"],["犀猩象","SaGohZo","04-Sagohzo.jpg","#c9c9d6","#5b5b70"],["鷹雀鷲","TaJaDor","05-Tajador.jpg","#ff2a3d","#8a0012"],["鯨鰻章","ShaUTa","06-Shauta.jpg","#22a0ff","#0b3d80"],["翼角暴","PuToTyra","07-Putotyra.jpg","#a066ff","#3b1780"]];
+document.getElementById('combo-row').innerHTML=COMBOS.map(([n,e,f,a,b])=>`<div class="cc" style="--c1:${a};--c2:${b};height:180px"><img src="assets/kr/${f}" alt="${n}組合" onerror="this.remove()"><span>${n}<i>${e}</i></span></div>`).join('');
+
+const slides=[...document.querySelectorAll('.slide')];
+const stage=document.getElementById('stage'), bar=document.getElementById('bar'), notes=document.getElementById('notes');
+// 頁首（章節硬幣＋頁碼）自動加上
+slides.forEach((s,i)=>{
+  const chap=s.dataset.chap; const c=s.dataset.c;
+  if(c) s.style.setProperty('--c',c);
+  if(chap && !s.classList.contains('henshin')){
+    const h=document.createElement('div'); h.className='hud';
+    h.innerHTML=`<div class="medal">${chap.slice(0,2)}</div><span class="chap">${chap.slice(3)}</span><span class="num">MEDAL <b>${String(i+1).padStart(2,'0')}</b> / ${slides.length}</span>`;
+    s.prepend(h);
+  }
+  const n=s.querySelector('.hud .num'); if(n && !n.textContent) n.innerHTML=`MEDAL <b>${String(i+1).padStart(2,'0')}</b> / ${slides.length}`;
+});
+let cur=Math.max(0,Math.min(slides.length-1,(parseInt(location.hash.slice(1))||1)-1));
+function show(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach((s,k)=>s.classList.toggle('active',k===cur));
+  bar.style.width=((cur+1)/slides.length*100)+'%'; notes.textContent=`【${cur+1}】`+(slides[cur].dataset.notes||''); history.replaceState(null,'','#'+(cur+1));}
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`scale(${s}) translate(-50%,-50%)`;stage.style.transformOrigin='0 0';
+  stage.style.left='50%';stage.style.top='50%';stage.style.transform=`translate(-50%,-50%) scale(${s})`;stage.style.transformOrigin='center center';}
+addEventListener('resize',fit);fit();show(cur);
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();show(cur+1)}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(cur-1)}
+  else if(e.key==='Home')show(0); else if(e.key==='End')show(slides.length-1);
+  else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+  else if(e.key==='n'||e.key==='N'){notes.classList.toggle('on')}
+});
+addEventListener('click',e=>{ if(e.target.closest('a,button'))return; e.clientX>innerWidth/2?show(cur+1):show(cur-1)});
+</script>
+</body>
+</html>

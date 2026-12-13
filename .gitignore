@@ -31,3 +31,6 @@ src/main/resources/bomb/
 src/main/resources/logo/
 # 素材打包檔（從雲端硬碟下載，解壓後可刪；見 README「網站素材」）
 ooo-media-resources.zip
+
+# 簡報的組合圖片（版權屬東映，只放在本機）
+docs/presentation/assets/kr/
