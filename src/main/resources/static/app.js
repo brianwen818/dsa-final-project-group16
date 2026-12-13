@@ -320,21 +320,34 @@ function renderResults(results, data) {
 
   renderBestAnswers(data);
 
+  const top = topScore(results);
   results.forEach((site, i) => {
-    const card = siteCard(site, data);
+    const card = siteCard(site, data, top);
     if (i < 3 && site.scorable && site.totalScore > 0) card.dataset.top = String(i + 1); // 揭曉時會燃燒
     resultsSection.appendChild(card);
   });
 }
 
-/** 一個網站的結果卡：網站名稱與總分、相關段落、各關鍵字次數、網站樹狀結構。 */
-function siteCard(site, data) {
+/** 這份清單中可評分網站的最高總分（星星以它為 5 顆）。 */
+function topScore(sites) {
+  return Math.max(0, ...sites.filter((s) => s.scorable).map((s) => s.totalScore));
+}
+
+/** 相關度星星：和第一名比，1–5 顆（0 分不顯示）。原本在 PR #6，2026-12-13 搬過來。 */
+function starsHtml(score, top) {
+  if (!(score > 0) || !(top > 0)) return "";
+  const n = Math.max(1, Math.min(5, Math.ceil((score / top) * 5)));
+  return `<span class="stars" role="img" aria-label="相關度 ${n} 顆星（滿分 5 顆）">${"★".repeat(n)}<span class="off">${"★".repeat(5 - n)}</span></span>`;
+}
+
+/** 一個網站的結果卡：網站名稱、相關度星星與總分、相關段落、各關鍵字次數、網站樹狀結構。top 是同一份清單的最高分。 */
+function siteCard(site, data, top) {
   const query = data.query;
   const card = document.createElement("article");
   card.className = "result-card";
 
   const scoreHtml = site.scorable
-    ? `<span class="score-text">網站總分 ${Number(site.totalScore).toFixed(2)}</span>`
+    ? `${starsHtml(site.totalScore, top)}<span class="score-text">網站總分 ${Number(site.totalScore).toFixed(2)}</span>`
     : `<span class="score-text unratable">無法評分</span>`;
 
   const passages = (site.passages || []).slice(0, 3);
@@ -399,7 +412,8 @@ function renderFranchise(data) {
   const list = document.createElement("div");
   list.className = "franchise-sites";
   const siteData = { ...data, highlightTerms: [...(data.highlightTerms || []), "假面騎士"] };
-  sites.forEach((site) => list.appendChild(siteCard(site, siteData)));
+  const top = topScore(sites);
+  sites.forEach((site) => list.appendChild(siteCard(site, siteData, top)));
   card.appendChild(list);
   resultsSection.prepend(card);
 }
