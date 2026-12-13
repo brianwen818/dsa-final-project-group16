@@ -813,7 +813,7 @@ notes/homeworks/
 - [x] 段落摘要與圖片：結果頁說明「為什麼相關」（2026-11-05）
 - [x] Stage 5：網站上線（網站 PR #3；2026-12-13 透過 Cloudflare Tunnel 公開於 https://ooo-search.com）
 - [ ] Stage 6：與 LLM 比較
-- [x] PPT 完稿（2026-12-14 合併 PR #7：27 頁 HTML 簡報，見 [docs/presentation/](docs/presentation/)；第 13、24、26 頁待更新）
+- [x] PPT 完稿（2026-12-14 重做：16 頁 HTML 簡報＋3 頁附錄，見 [docs/presentation/](docs/presentation/)）
 - [ ] 最終 Demo（12/17）
 - [ ] 指定 PPT 與上台報告的負責人
 
@@ -831,7 +831,7 @@ notes/homeworks/
 | 任意輸入強化、UI 改版、必殺技、惡意與無關輸入的攔截與橋接、搜不到時改找聯想詞 | — | — | 已完成（12/10） | [2026-12-10-report](notes/stage-reports/2026-12-10-report.md) |
 | 背景音樂、搜尋動畫影片、進度側欄、logo 與組合圖卡（素材不進 git） | 温亮達 | — | 已完成（12/10） | [2026-12-10-media-report](notes/stage-reports/2026-12-10-media-report.md) |
 | 關閉 PR #6（星星相關度搬到 main）、NDCG@10 盲評、網站上線 https://ooo-search.com、素材打包到雲端硬碟 | 温亮達 | — | 已完成（12/13） | [2026-12-13-report](notes/stage-reports/2026-12-13-report.md) |
-| 期末簡報（PR #7）合併；Class Diagram；各資料夾 TODO 打勾 | 温亮達 | — | 已完成（12/14） | [docs/diagrams/class-diagram.md](docs/diagrams/class-diagram.md) |
+| 期末簡報重做（取代 PR #7 的版本）；Class Diagram；各資料夾 TODO 打勾 | 温亮達 | — | 已完成（12/14） | [docs/diagrams/class-diagram.md](docs/diagrams/class-diagram.md) |
 
 全部 377 個測試通過（`./mvnw test`），其中 211 個是「隨便輸入」測試（`RobustQueryTest`）。
 
@@ -840,6 +840,6 @@ notes/homeworks/
 - **部署**：已改用本機加 Cloudflare Tunnel（2026-12-13，https://ooo-search.com，步驟見第 7 節）。Demo 前要預熱快取並在教室網路試一次。
 - **Stage 6**：補 Gemini、DeepSeek 各 30 筆回答並評分，第二位組員複核 ChatGPT 評分；Q01、Q03 現在已有段落（12/10 修正），Prompt 需要重新產生。
 - **NDCG@10 盲評**：已由兩個 AI 評分代理完成（2026-12-13，見 [stage3 報告第 9 節](notes/stage-reports/stage3-report.md)）。組員可複核：改 `evaluation/ndcg-rating-sheet.csv` 的分數後重新執行 `score`。
-- **PPT 與上台報告**：簡報已合併（PR #7，[docs/presentation/](docs/presentation/)），第 13、26 頁要改成已上線與 NDCG 結果，第 24 頁等 DeepSeek 決定；上台報告尚未指定負責人。
+- **PPT 與上台報告**：簡報已重做（[docs/presentation/](docs/presentation/)，Stage 6 只放 ChatGPT、Gemini）；上台報告尚未指定負責人。
 - **段落圖片的限制**：標籤為「核心硬幣」的段落都拿到同一張代表圖；標籤必須有英文寫法才查得到 Fandom 圖。
 - **計分改良**（Proposal 2.6 最後一段：對數詞頻 × 涵蓋度、標題加權）：會改變所有排名，尚未決定是否採用。
