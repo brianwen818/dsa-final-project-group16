@@ -275,6 +275,18 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .score-text.unratable { color: var(--color-muted-foreground); background: var(--color-muted); }
+/* 相關度星星（1–5 顆，和第一名比）：margin-left:auto 讓星星與總分一起靠右 */
+.stars {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--text-base);
+  letter-spacing: 2px;
+  line-height: 1;
+  white-space: nowrap;
+  color: #d97706;
+}
+.stars .off { color: var(--color-muted); }
+.stars + .score-text { margin-left: calc(-1 * var(--space-2)); }
 
 .passage-list { margin-top: var(--space-3); }
 .passage-row {

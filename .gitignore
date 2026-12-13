@@ -29,6 +29,8 @@ src/main/resources/super-kick/
 src/main/resources/bomb/
 # 標題 logo（版權屬東映，不上傳 GitHub；沒有檔案時網站顯示原本的文字標題）
 src/main/resources/logo/
+# 素材打包檔（從雲端硬碟下載，解壓後可刪；見 README「網站素材」）
+ooo-media-resources.zip
 
 # 簡報的組合圖片（版權屬東映，只放在本機）
 docs/presentation/assets/kr/

@@ -681,6 +681,51 @@ notes/homeworks/
 - 網站按 `Ctrl+C` 停止。第一次搜尋新詞約需 1～3 分鐘，網頁會顯示排隊位置與進度；超過 150 秒（`application.properties` 的 `ooo.search.time-budget-seconds`）就先顯示已抓到的結果並標示「結果可能不完整」。同一時間只跑一個搜尋，其他人排隊（最多 8 個），同一個查詢只會跑一次。
 - **中文變成亂碼**：在 cmd 先執行 `chcp 65001` 切換成 UTF-8。
 
+### 網站素材：音樂、影片、logo（不進 git）
+
+背景音樂、變身／必殺技／爆炸影片、標題 logo 與組合卡片圖的版權屬於東映等權利人，所以列在 `.gitignore`，`git clone` 下來時這些資料夾是空的。素材打包放在 Google 雲端硬碟：
+
+**下載：[final-project-media-resources](https://drive.google.com/drive/folders/1PHwnVeRm0UUEcPV6wV8P260RovBqiQmQ?usp=sharing)**（`ooo-media-resources.zip`，約 154 MB）。只供本組課堂 Demo 使用，請勿再散布。
+
+| 資料夾（解壓後位置） | 內容 | 少了它時 |
+|---|---|---|
+| `src/main/resources/music/` | 背景音樂 | 不放音樂，右下角音樂按鈕自動隱藏 |
+| `src/main/resources/henshin/henshin-by-form/` | 搜尋等待時播的變身影片（14 支） | 不播影片，結果直接顯示 |
+| `src/main/resources/super-kick/` | 搜尋成功時的必殺技影片 | 同上 |
+| `src/main/resources/bomb/` | 搜尋失敗時的爆炸影片 | 同上 |
+| `src/main/resources/logo/` | 標題 logo、組合與騎士卡片圖 | 標題改顯示文字，卡片沒有圖 |
+
+**使用方式：**
+
+1. 打開上面的連結，下載 `ooo-media-resources.zip`。檔案較大，Google 會說「無法掃描病毒」，按「仍要下載」。沒有權限時按「要求存取權」。
+2. 把 zip 放到**專案根目錄**（有 `pom.xml` 的那一層），在那裡執行：
+   ```powershell
+   Expand-Archive .\ooo-media-resources.zip -DestinationPath . -Force
+   ```
+   zip 裡的路徑已經是 `src/main/resources/...`，會直接放到正確位置。用檔案總管的「解壓縮全部」也可以，但目的地要選專案根目錄，並刪掉 Windows 自動多加的 `\ooo-media-resources` 那一層。
+3. 確認 `src/main/resources/` 底下有 `music/`、`henshin/`、`super-kick/`、`bomb/`、`logo/`，然後重新啟動網站（`.\mvnw.cmd spring-boot:run`）。打開 http://localhost:8080 會先出現「進入網站」的入口畫面並播放音樂，搜尋時會播變身影片。
+4. 解壓後可以刪掉 zip；留在專案根目錄也不會進 git（已列在 `.gitignore`）。
+
+- 資料夾與檔名不要改：程式依檔名找檔案，組合卡片的 `data-henshin` 也對應 `henshin-by-form/` 的檔名（去掉編號）。
+- 要換素材時，把檔案放進上面的資料夾後重新打包 zip，上傳覆蓋雲端硬碟上的舊檔。檔名規則見 [media report 第 6 節](notes/stage-reports/2026-12-10-media-report.md)。
+
+### 對外公開：https://ooo-search.com（2026-12-13）
+
+網站跑在 Demo 電腦上，透過 Cloudflare Tunnel 對外公開。`cloudflared` 從這台電腦主動連到 Cloudflare，訪客連 `https://ooo-search.com` 時，Cloudflare 再把請求從這條連線送回這台電腦的 `localhost:8080`。不用設定路由器，學校網路也能用；HTTPS 憑證由 Cloudflare 處理。**只有在下面兩個視窗都開著時網站才連得到**，其他時間會顯示 Cloudflare 的錯誤頁。
+
+| 步驟 | 指令（PowerShell） |
+|---|---|
+| 第一次：安裝 cloudflared | `winget install --id Cloudflare.cloudflared`（裝完重開終端機） |
+| 第一次：放 token | 在專案根目錄建立 `.env`，內容一行 `TUNNEL_TOKEN=<通道 token>`（`.env` 在 `.gitignore` 裡，不會進 git） |
+| 視窗 1：啟動網站 | `.\mvnw.cmd spring-boot:run` |
+| 視窗 2：開通道 | `powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1`（從 `.env` 讀 token，不會印在畫面上） |
+| 結束 | 兩個視窗各按 `Ctrl+C` |
+
+- **通道 token**（只放在本機 `.env`）在 Cloudflare 後台 → Zero Trust → 網路功能 → Tunnels → `ooo-search` 的「Tunnel 令牌」。拿到 token 的人就能讓 `ooo-search.com` 指向他的電腦，**不要貼到群組或放進 git**；外洩時在同一頁按「輪換 Token」。
+- **換電腦**：那台電腦要能跑網站（JDK 21 以上、`git clone`），並照上一節「網站素材」下載解壓素材，再複製快取 `data/cache/`（或先跑 `WarmUpMain` 預熱），在那台電腦建立自己的 `.env`，再執行上面兩個視窗。**兩台不要同時開通道**，Cloudflare 會把訪客隨機分給兩台。
+- 網址轉送設定（`ooo-search.com` → `http://localhost:8080`）存在 Cloudflare 後台的「路由」，不在電腦上。服務 URL 必須是 `http`，填成 `https` 會變成 502。
+- Demo 前：電腦接電源並關閉睡眠、先跑 `WarmUpMain`、在教室的網路試一次。萬一通道開不起來，直接投影 `http://localhost:8080`。
+
 ### 預期輸出
 
 執行 Stage 1 Demo 會抓取 `data/stage1-urls.txt` 的網址（第一次需要網路，之後使用 `data/cache/` 的快取），印出排名與各網頁的關鍵字次數，並把結果存到 `data/results/stage1-results.csv`：
@@ -778,21 +823,22 @@ notes/homeworks/
 |---|---|---|---|---|
 | 0、1 | 温亮達 | 10/22 | 已完成（10/20） | [stage0](notes/stage-reports/stage0-report.md)、[stage1](notes/stage-reports/stage1-report.md) |
 | 2 | 廖若羽 | 10/27 | 已完成（10/31 修正） | [stage2](notes/stage-reports/stage2-report.md) |
-| 3 | 劉又綺、鄭年芮 | 11/01 | 已完成（10/31 修正；12/10 補 NDCG 工具） | [stage3](notes/stage-reports/stage3-report.md) |
+| 3 | 劉又綺、鄭年芮 | 11/01 | 已完成（10/31 修正；12/10 補 NDCG 工具；12/13 完成盲評：NDCG@10 平均 0.840 對 Google 0.515，評分者為 AI，見報告第 9 節） | [stage3](notes/stage-reports/stage3-report.md) |
 | 4 | 蔡妙青 | 11/12 | 已完成（12/10 加入專屬程度篩選） | [stage4](notes/stage-reports/stage4-report.md) |
 | 正式版 SearchEngine、段落摘要與圖片 | 温亮達 | 11/16 | 已完成（11/05） | Proposal 2.4、2.5 節 |
-| 5 | 劉又綺、鄭年芮 | 11/19 | 網站完成（PR #3）；**尚未部署** | [stage5](notes/stage-reports/stage5-report.md) |
+| 5 | 劉又綺、鄭年芮 | 11/19 | 網站完成（PR #3）；12/13 透過 Cloudflare Tunnel 公開於 https://ooo-search.com（見 [第 7 節](#對外公開httpsooo-searchcom2026-12-13)） | [stage5](notes/stage-reports/stage5-report.md) |
 | 6 | 劉又綺、鄭年芮 | 11/26 | 進行中（PR #4 草稿：ChatGPT 30/90 筆已評，Gemini、DeepSeek 待取得） | [stage6](notes/stage-reports/stage6-report.md) |
 | 任意輸入強化、UI 改版、必殺技、惡意與無關輸入的攔截與橋接、搜不到時改找聯想詞 | — | — | 已完成（12/10） | [2026-12-10-report](notes/stage-reports/2026-12-10-report.md) |
 | 背景音樂、搜尋動畫影片、進度側欄、logo 與組合圖卡（素材不進 git） | 温亮達 | — | 已完成（12/10） | [2026-12-10-media-report](notes/stage-reports/2026-12-10-media-report.md) |
+| 關閉 PR #6（星星相關度搬到 main）、NDCG@10 盲評、網站上線 https://ooo-search.com、素材打包到雲端硬碟 | 温亮達 | — | 已完成（12/13） | [2026-12-13-report](notes/stage-reports/2026-12-13-report.md) |
 
 全部 377 個測試通過（`./mvnw test`），其中 211 個是「隨便輸入」測試（`RobustQueryTest`）。
 
 **待處理：**
 
-- **部署**：Render 免費方案或本機加 Cloudflare Tunnel（需要組員決定並建立帳號）。Render 上沒有 `data/cache/`，Demo 查詢要先用 `cli/WarmUpMain` 預熱，或改成本機執行。
+- **部署**：已改用本機加 Cloudflare Tunnel（2026-12-13，https://ooo-search.com，步驟見第 7 節）。Demo 前要預熱快取並在教室網路試一次。
 - **Stage 6**：補 Gemini、DeepSeek 各 30 筆回答並評分，第二位組員複核 ChatGPT 評分；Q01、Q03 現在已有段落（12/10 修正），Prompt 需要重新產生。
-- **NDCG@10 盲評**：執行 `NdcgEvaluator sheet` 產生評分表，兩位組員填 0–3 分後執行 `score`。
+- **NDCG@10 盲評**：已由兩個 AI 評分代理完成（2026-12-13，見 [stage3 報告第 9 節](notes/stage-reports/stage3-report.md)）。組員可複核：改 `evaluation/ndcg-rating-sheet.csv` 的分數後重新執行 `score`。
 - **PPT 與上台報告**：尚未指定負責人。
 - **段落圖片的限制**：標籤為「核心硬幣」的段落都拿到同一張代表圖；標籤必須有英文寫法才查得到 Fandom 圖。
 - **計分改良**（Proposal 2.6 最後一段：對數詞頻 × 涵蓋度、標題加權）：會改變所有排名，尚未決定是否採用。
