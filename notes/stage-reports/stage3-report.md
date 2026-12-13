@@ -206,3 +206,45 @@ Failed to crawl: [https://baike.baidu.com/item/%E5%81%87%E9%9D%A2%E9%AA%91%E5%A3
 重跑結果：查「貓咪」時前幾名是 OOO 主條目、角色列表與萌娘百科，內容包括獅虎豹貓系聯組、貓系幹部卡佳里、第 3 集與第 13 集的貓 Yummy；查「核心硬幣」時第 1 名從角色列表換成專講核心硬幣的 Kamen Rider Wiki「O Medals」。`data/results/stage3-results.csv` 已用新的計分方式重跑 6 組查詢（原本 5 組加上「貓咪」），新增「查詢詞次數」欄位。新增測試：`QueryScopeTest`、`QueryAwarePageScorerTest`、`QueryCounterTest`。
 
 完整流程（Stage 4 擴充、段落摘要與圖片）由 `engine/RealSearchEngine` 串起來，見 Stage 4 報告第 7 節與 Proposal 2.4、2.5 節。
+
+## 9. NDCG@10 盲評結果（2026-12-13）
+
+依 Proposal 2.6 節判定是否贏過 Google。**評分者不是組員，是兩個獨立的 AI 評分代理（Claude subagent）**，引用這個結果時請一併說明。
+
+| 查詢 | Google NDCG@10 | 我們 NDCG@10 |
+|---|---|---|
+| 假面騎士OOO | 0.555 | **0.903** |
+| 火野映司 | **0.800** | 0.761 |
+| 安卡 | 0.197 | **0.916** |
+| 核心硬幣 | 0.627 | **0.863** |
+| 鴻上基金會 | 0.398 | **0.759** |
+| **平均** | **0.515** | **0.840** |
+
+5 個查詢中我們贏 4 個，平均 0.840 對 0.515。差最多的是「安卡」：Google 的結果多半是埃及的生命之符，我們的結果都限定在 OOO。只有「火野映司」Google 略高。
+
+### 怎麼做
+
+1. `NdcgEvaluator sheet`：5 個查詢（`data/google_results.json` 的手動記錄）各取 Google 與我們的前 10 名，合併、去重、打亂，共 92 頁 → `evaluation/ndcg-rating-sheet.csv`。
+2. 把每一頁整理成純文字（標題、正文字數、含查詢詞的片段、正文開頭 4000 字），檔名只有「查詢-編號」。有本機快取就用快取，沒有就重新抓取。萌娘百科的正文放在 `<template>` 裡，要特別處理才取得到。
+3. 兩個評分代理**各自獨立**依 Proposal 2.6 節的 0–3 分標準評分。它們只能讀這批純文字，看不到 `ndcg-sources.csv`（哪一邊、第幾名），也看不到彼此的分數。
+4. 填回評分表後執行 `NdcgEvaluator score` → `evaluation/ndcg-results.md`。每一頁兩位評分者的分數與理由在 `evaluation/ndcg-rater-notes.csv`。
+
+### 評分一致度
+
+完全相同 97.8%，相差都在 1 分以內，二次加權 Cohen's κ = 0.985。兩位評分者是同一個模型，一致度會比兩位真人高，不能當成「評分很客觀」的證據。
+
+### 限制
+
+- **19 頁是「推定」分數**：百度百科、灰機 wiki、Facebook、Instagram、YouTube、Threads、Reddit、萬代商城等，程式取不到正文（網站擋下自動抓取或需要登入），評分者只能依網址與標題判斷。這 19 頁**全部只出現在 Google 的名單**，所以做了敏感度分析：
+
+  | 推定頁的處理 | Google | 我們 |
+  |---|---|---|
+  | 依評分者的推定分數（上表） | 0.515 | 0.840 |
+  | 全部改成 3 分（對 Google 最有利） | 0.665 | 0.729 |
+  | 全部改成 0 分 | 0.352 | 0.884 |
+  | 從評分中移除 | 0.383 | 0.884 |
+
+  對 Google 最有利的情況下我們仍然較高，結論不變，但差距會縮小。
+- 只有 5 個查詢，而且都是 OOO 專有名詞。Proposal 原本要求一半是日常詞（貓咪、冰棒），但目前沒有日常詞的 Google 對照記錄。
+- 我們的結果以「網站」為單位（取網站的根網址），Google 以「單一網頁」為單位，兩邊比的東西不完全相同。
+- 若組員要複核，直接改 `ndcg-rating-sheet.csv` 的 `rel_rater1`、`rel_rater2` 兩欄，再執行 `NdcgEvaluator score` 即可。
