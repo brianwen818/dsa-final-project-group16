@@ -16,7 +16,7 @@
 
 - [x] 前端頁面（見 `src/main/resources/static/TODO.md`）
 - [x] 任意輸入強化（2026-12-10）：排隊（單一工作執行緒）、相同查詢合併、LRU 快取、搜尋中回傳進度（HTTP 202）、排隊滿回 503、錯誤訊息不外洩內部細節
-- [ ] 部署到 Render 免費方案，或本機加 Cloudflare Tunnel（需要組員決定與建立帳號）
+- [x] 部署到 Render 免費方案，或本機加 Cloudflare Tunnel：採用本機加 Cloudflare Tunnel，2026-12-13 公開於 https://ooo-search.com（步驟見 README 第 7 節）
 
 ## Stage 完成後
 

@@ -7,7 +7,7 @@
 | [x] `concepts.txt` | 概念表（人工）：關鍵字與其他寫法 | 1 | 温亮達 |
 | [x] `keywords.txt` | 關鍵字表（由 `KeywordSeedAnalyzer` 產生，勿手改） | 1 | 温亮達 |
 | [x] `stage1-urls.txt` | Stage 1 測試網址 | 1 | 温亮達 |
-| [ ] `seed-urls.txt`（已建立空檔案與格式說明） | Stage 2 的根網址、Stage 3 的備案 | 2 | 廖若羽 |
+| [x] ~~`seed-urls.txt`~~ | Stage 2 改用 `stage2-urls.txt`；Stage 3 由 `search/` 自動找網址，不需要備案 | 2 | 廖若羽 |
 | [x] `google_results.json` | 手動記錄的 Google 對照組（5 組查詢、各 20 筆） | 3 | 劉又綺、鄭年芮 |
 | [x] `stopwords.txt`（已建立空檔案與格式說明） | 停用詞 | 4 | 蔡妙青 |
 

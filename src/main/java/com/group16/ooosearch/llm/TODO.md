@@ -7,7 +7,7 @@
 
 ## 要建立的檔案
 
-- [ ] `PromptBuilder.java`：把 `snippet/` 挑出的相關段落連同來源網址組成 prompt（RAG 的概念）
+- [x] `PromptBuilder.java`：把 `snippet/` 挑出的相關段落連同來源網址組成 prompt（RAG 的概念）
 
 ## 其他工作
 
@@ -15,4 +15,4 @@
 
 ## Stage 完成後
 
-- [ ] 在 `notes/stage-reports/` 撰寫 `stage6-report.md`（複製 `TEMPLATE.md`）
+- [x] 在 `notes/stage-reports/` 撰寫 `stage6-report.md`（複製 `TEMPLATE.md`；Stage 6 評分仍在進行，報告隨之更新）
