@@ -76,6 +76,26 @@ class QueryAnalysisTest {
         assertTrue(a.combined().getForms().contains("タトバコンボ"));
     }
 
+    /** 首頁圖卡送出的電影限定組合名稱（2026-12-14 修正：超級塔托巴組合被當成錯字）。 */
+    @Test
+    void movieComboCardsAreFoundUnderTheNamesWebPagesUse() throws IOException {
+        Analysis superTatoba = analyze("超級塔托巴組合");
+        assertEquals(MatchKind.EXACT, superTatoba.matches().get(0).kind());
+        assertTrue(superTatoba.combined().getForms().contains("超級鷹虎蝗"));
+        assertTrue(superTatoba.suggestions().isEmpty());
+        assertEquals("超級鷹虎蝗 假面騎士OOO", // 第二種搜尋寫法是網頁最常用的名稱
+                QueryScope.scopedQueries(superTatoba, QueryScope.findTopic(keywords), 2).get(1));
+
+        assertTrue(analyze("蛇龜鱷組合").combined().getForms().contains("蛇龜鱷"));
+
+        // 一般的塔托巴不能被拉到超級塔托巴
+        for (String tatoba : List.of("塔托巴", "TaToBa", "鷹虎蝗", "タトバコンボ")) {
+            Keyword k = analyze(tatoba).combined();
+            assertFalse(k.getForms().contains("超級鷹虎蝗"), tatoba + " → " + k.getForms());
+        }
+        assertFalse(analyze("組合").combined().getForms().contains("蛇龜鱷"));
+    }
+
     @Test
     void tooShortFragmentsAreNotPartialMatches() throws IOException {
         assertEquals(MatchKind.NONE, analyze("安").matches().get(0).kind());

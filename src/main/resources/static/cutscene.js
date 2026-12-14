@@ -88,6 +88,7 @@ const Cutscene = (() => {
       <p class="cp-query"></p>
       <p class="cp-status" aria-live="polite"></p>
       <p class="cp-timer"></p>
+      <button type="button" class="cp-cancel hidden">✕ 取消搜尋</button>
       <ol class="cp-steps"></ol>
     </aside>`;
   const video = overlay.querySelector("video");
@@ -98,6 +99,8 @@ const Cutscene = (() => {
   const stepsEl = overlay.querySelector(".cp-steps");
   const unmuteBtn = overlay.querySelector(".cutscene-unmute");
   const skipBtn = overlay.querySelector(".cutscene-skip");
+  const cancelBtn = overlay.querySelector(".cp-cancel");
+  let onCancel = null; // startWaiting 傳入：使用者按「取消搜尋」時呼叫（app.js 停止搜尋並收起影片）
   document.body.appendChild(overlay);
 
   const holdMusic = () => typeof Bgm !== "undefined" && Bgm.hold();
@@ -215,11 +218,19 @@ const Cutscene = (() => {
     if (visible && wasHidden) skipBtn.focus({ preventScroll: true });
   }
 
+  /** 還在搜尋（結果沒出來）時才能取消；結果出來後改成「跳過」。 */
+  const canCancel = () => !!onCancel && (mode === "starting" || mode === "waiting") && !pendingKind;
+
+  function updateCancel() {
+    cancelBtn.classList.toggle("hidden", !canCancel());
+  }
+
   function show() {
     overlay.classList.remove("hidden");
     document.body.classList.add("cutscene-open"); // 暫停被影片蓋住的背景動畫（style.css）
     holdMusic();
     updateSkip();
+    updateCancel();
   }
 
   // ---- 音量：video → 增益 → 限幅器（放大後不破音）→ 喇叭 ----
@@ -328,7 +339,11 @@ const Cutscene = (() => {
     video.load();
     unmuteBtn.classList.add("hidden");
     skipBtn.classList.add("hidden");
-    if (!keepOpen) stopTimer(false);
+    cancelBtn.classList.add("hidden");
+    if (!keepOpen) {
+      stopTimer(false);
+      onCancel = null;
+    }
     if (!keepOpen && !overlay.classList.contains("hidden")) {
       overlay.classList.add("hidden");
       document.body.classList.remove("cutscene-open");
@@ -418,6 +433,12 @@ const Cutscene = (() => {
     }
   });
   skipBtn.addEventListener("click", skip);
+  cancelBtn.addEventListener("click", () => {
+    if (!canCancel()) return;
+    const cancel = onCancel;
+    onCancel = null;
+    cancel(); // app.js 會呼叫 stop() 收起影片
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && canSkip()) skip();
   });
@@ -427,11 +448,13 @@ const Cutscene = (() => {
      * 開始搜尋：隨機輪播變身影片，側欄顯示查詢詞與計時。
      * form：第一支要播的型態（檔名去掉編號，例如 "Tatoba"、"Tajador-Eternity"）；找不到就照常隨機。
      * limit：首頁選的搜尋時間上限（秒），顯示在進度側欄。
+     * onCancel：使用者在影片畫面按「取消搜尋」時呼叫（結果出來前才有這個按鈕）。
      */
-    async startWaiting(query = "", { form = null, limit = 60 } = {}) {
+    async startWaiting(query = "", { form = null, limit = 60, onCancel: cancel = null } = {}) {
       limitSeconds = limit;
       unlockSound(); // 在按下搜尋的當下建立音訊管線，之後的必殺技影片才放得出（放大的）聲音
       close(true);
+      onCancel = cancel;
       firstForm = form;
       const token = session;
       mode = "starting";
@@ -470,6 +493,8 @@ const Cutscene = (() => {
       const finished = new Promise((resolve) => {
         resolveFinale = resolve;
       });
+      onCancel = null; // 結果出來了，不能再取消
+      updateCancel();
       if (!now && (mode === "starting" || mode === "waiting")) {
         pendingKind = kind;
         markReady(kind);

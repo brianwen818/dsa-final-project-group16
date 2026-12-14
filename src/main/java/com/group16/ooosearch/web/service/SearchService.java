@@ -36,6 +36,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *   <li><b>LRU 快取</b>：最近 {@value #CACHE_SIZE} 個查詢的結果留在記憶體（LinkedHashMap 依存取順序，滿了丟掉最久沒用的）。
  *       因時間上限而不完整的結果不快取，下次會用已存的網頁重新搜尋。</li>
  *   <li><b>不讓瀏覽器空等</b>：{@link #searchOrWait} 最多等一小段時間；還沒好就回傳進度，前端再問一次。</li>
+ *   <li><b>取消</b>（2026-12-14）：使用者反悔時呼叫 {@link #cancel}。排隊中的查詢直接從佇列拿掉；正在搜尋的
+ *       讓引擎提早收尾（不快取），工作執行緒馬上空出來給下一個查詢。同一個查詢還有其他人在等時不取消。</li>
  * </ul>
  */
 @Service
@@ -71,6 +73,16 @@ public class SearchService {
         }
     }
 
+    /** 正在等的那一次搜尋已經被取消（前端收到後重新問一次，就會開始新的搜尋）。 */
+    public static class CancelledException extends RuntimeException {
+        public CancelledException(String message) {
+            super(message);
+        }
+    }
+
+    /** 前端每 2～3 秒問一次進度；超過這個時間沒再問的使用者視為已經離開，不再擋住取消。 */
+    static final long WAITER_TIMEOUT_MILLIS = 15_000;
+
     private final class Job {
         final String query;
         final long seq;
@@ -79,6 +91,22 @@ public class SearchService {
         final CompletableFuture<SearchResponseDto> future = new CompletableFuture<>();
         final Deque<String> progress = new ConcurrentLinkedDeque<>();
         volatile long startedAt = 0;
+        /** 正在等這個查詢的瀏覽器（前端產生的隨機 id）→ 最後一次來問進度的時間。 */
+        final Map<String, Long> waiters = new ConcurrentHashMap<>();
+        volatile boolean cancelled = false;
+        /** 放進工作佇列的那個 Runnable（排隊中取消時用來從佇列拿掉）。 */
+        volatile Runnable task;
+
+        /** 除了 except 之外，最近還有來問進度的使用者嗎。 */
+        boolean hasOtherWaiters(String except) {
+            long now = System.currentTimeMillis();
+            for (Map.Entry<String, Long> e : waiters.entrySet()) {
+                if (!e.getKey().equals(except) && now - e.getValue() <= WAITER_TIMEOUT_MILLIS) {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         Job(String query, long seq, Duration budget) {
             this.query = query;
@@ -166,6 +194,16 @@ public class SearchService {
      * 同一個查詢已經在跑時沿用那一次的上限。
      */
     public Outcome searchOrWait(String rawQuery, Duration wait, Integer budgetSeconds) {
+        return searchOrWait(rawQuery, wait, budgetSeconds, null);
+    }
+
+    /**
+     * 同上，clientId 是瀏覽器產生的隨機 id：記下誰在等這個查詢，取消時才知道是否還有別人在等
+     * （null 表示不記錄，例如命令列與測試）。
+     *
+     * @throws CancelledException 等的這一次搜尋在等待中被取消
+     */
+    public Outcome searchOrWait(String rawQuery, Duration wait, Integer budgetSeconds, String clientId) {
         if (QueryScope.isTooLong(rawQuery)) {
             throw new TooLongException("查詢太長了，請縮短到 " + QueryScope.MAX_QUERY_LENGTH + " 個字以內");
         }
@@ -182,12 +220,17 @@ public class SearchService {
 
         Duration budget = budgetSeconds == null ? defaultBudget : Duration.ofSeconds(clampBudget(budgetSeconds));
         Job job = jobs.computeIfAbsent(key, k -> submit(k, query, budget));
+        if (clientId != null && !clientId.isBlank()) {
+            job.waiters.put(clientId, System.currentTimeMillis());
+        }
         try {
             SearchResponseDto result = wait == null ? job.future.get()
                     : job.future.get(Math.max(1, wait.toMillis()), TimeUnit.MILLISECONDS);
             return new Outcome(result, null);
         } catch (TimeoutException e) {
             return new Outcome(null, job.pending());
+        } catch (CancellationException e) {
+            throw new CancelledException("這個搜尋已經取消");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("搜尋被中斷", e);
@@ -199,36 +242,83 @@ public class SearchService {
     private Job submit(String key, String query, Duration budget) {
         Job job = new Job(query, sequence.incrementAndGet(), budget);
         job.addProgress("排隊中…");
+        job.task = () -> run(key, job);
         try {
-            worker.execute(() -> run(key, job));
+            worker.execute(job.task);
         } catch (RejectedExecutionException e) {
             throw new BusyException("目前搜尋的人太多了，請稍後再試");
         }
         return job;
     }
 
+    /**
+     * 使用者反悔，不要這個查詢了。clientId 是 {@link #searchOrWait} 收過的同一個 id。
+     * 同一個查詢最近還有其他人在等時不取消（只把這個人從等待名單拿掉）。
+     *
+     * @return true：真的取消了（排隊中的已移出佇列，正在搜尋的會在下一個檢查點停下）；
+     *         false：查詢不存在、已經搜完，或還有別人在等
+     */
+    public boolean cancel(String rawQuery, String clientId) {
+        if (rawQuery == null || QueryScope.isTooLong(rawQuery)) {
+            return false;
+        }
+        String key = QueryScope.clean(rawQuery).toLowerCase(Locale.ROOT);
+        Job job = jobs.get(key);
+        if (job == null) {
+            return false;
+        }
+        if (clientId != null) {
+            job.waiters.remove(clientId);
+        }
+        if (job.hasOtherWaiters(clientId)) {
+            return false;
+        }
+        job.cancelled = true;
+        jobs.remove(key, job); // 之後同一個查詢會開新的搜尋，不會接到這個被取消的
+        boolean wasQueued = job.task != null && worker.remove(job.task);
+        job.future.cancel(false);
+        log.info("取消搜尋「{}」（{}）", job.query, wasQueued ? "排隊中" : "搜尋中");
+        return true;
+    }
+
     private void run(String key, Job job) {
+        if (job.cancelled) { // 從佇列拿掉之前就輪到它了
+            jobs.remove(key, job);
+            return;
+        }
         job.startedAt = System.currentTimeMillis();
         job.addProgress("開始搜尋「" + job.query + "」");
         try {
             if (searchEngine instanceof RealSearchEngine real) {
                 real.onProgress(job::addProgress);
+                real.cancelWhen(() -> job.cancelled); // 被取消時，引擎在下一個檢查點（爬網、擴充之間）停下
                 if (job.budget != null) {
                     real.withTimeBudget(job.budget); // 搜尋一次只跑一個（單一 worker），直接換掉引擎的上限
                 }
             }
             SearchResponse response = searchEngine.search(job.query);
+            if (job.cancelled) {
+                return; // 提早收尾的結果不完整，不快取，也沒有人在等
+            }
             SearchResponseDto dto = mapToDto(job.query, response, System.currentTimeMillis() - job.startedAt);
             if (!dto.partial()) {
                 responseCache.put(key, dto);
             }
             job.future.complete(dto);
+        } catch (CancellationException e) {
+            log.info("搜尋「{}」已停止（使用者取消）", job.query);
+            job.future.cancel(false);
         } catch (Throwable t) {
-            log.error("搜尋「{}」失敗", job.query, t);
+            if (job.cancelled) {
+                log.info("搜尋「{}」取消後結束：{}", job.query, t.toString());
+            } else {
+                log.error("搜尋「{}」失敗", job.query, t);
+            }
             job.future.completeExceptionally(t);
         } finally {
             if (searchEngine instanceof RealSearchEngine real) {
                 real.onProgress(message -> { });
+                real.cancelWhen(null);
             }
             jobs.remove(key, job);
         }

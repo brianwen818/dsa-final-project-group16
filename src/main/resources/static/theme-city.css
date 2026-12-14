@@ -274,6 +274,15 @@ body.theme-city {
 @keyframes sweep { 0%, 60% { transform: translateX(-150%) skewX(-20deg); } 100% { transform: translateX(325%) skewX(-20deg); } }
 .theme-city .btn-en { display: block; font-size: 0.62rem; letter-spacing: 0.3em; opacity: 0.85; line-height: 1; margin-bottom: 2px; }
 .theme-city .search-row button:disabled { background: #4a5070; box-shadow: none; }
+.theme-city .search-row .cancel-btn {
+  background: rgba(3, 5, 18, 0.9);
+  color: #ffd3d8;
+  border: 2px solid rgba(255, 42, 61, 0.7);
+  box-shadow: none;
+  font-style: normal;
+}
+.theme-city .search-row .cancel-btn:hover { background: rgba(255, 42, 61, 0.2); }
+.theme-city .search-row .cancel-btn::after { content: none; } /* 不要掃光 */
 .theme-city .search-help { color: #aab4d8; }
 .theme-city .budget-row label { color: #ffd77a; }
 .theme-city .budget-row select { background: #0b1030; color: #ffffff; border-color: rgba(34, 229, 255, 0.5); }

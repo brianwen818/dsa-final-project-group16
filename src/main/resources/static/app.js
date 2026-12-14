@@ -1,6 +1,7 @@
 const form = document.getElementById("search-form");
 const queryInput = document.getElementById("query-input");
 const searchBtn = document.getElementById("search-btn");
+const cancelBtn = document.getElementById("cancel-btn");
 const statusBar = document.getElementById("status-bar");
 const expandedSection = document.getElementById("expanded-section");
 const expandedList = document.getElementById("expanded-list");
@@ -29,6 +30,63 @@ const budgetSeconds = () => Number(budgetSelect.value) || DEFAULT_BUDGET;
 /** 「1 分鐘」「90 秒」這類給人看的時間。 */
 const formatSeconds = (s) => (s % 60 === 0 ? `${s / 60} 分鐘` : `${s} 秒`);
 let currentSearch = 0; // 每次新搜尋 +1；舊搜尋的回應到達時直接忽略
+
+// ---- 取消搜尋（2026-12-14）----
+// 這個分頁的隨機 id：伺服器用它分辨「同一個查詢還有沒有別人在等」，取消時不會停掉別人的搜尋
+const CLIENT_ID = (() => {
+  try {
+    if (crypto.randomUUID) return crypto.randomUUID();
+  } catch (_) {}
+  return `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+})();
+/** 還在等伺服器回應的搜尋：{ token, query, controller }；結果出來（或取消）後為 null。 */
+let active = null;
+
+function setSearching(on) {
+  cancelBtn.classList.toggle("hidden", !on);
+  searchBtn.setAttribute("aria-busy", on ? "true" : "false");
+}
+
+/** 通知伺服器不用再搜了（排隊中的移出佇列，搜尋中的提早停下）。離開網頁時也要送得出去，所以用 keepalive。 */
+function sendCancel(query) {
+  fetch(`/api/search?q=${encodeURIComponent(query)}&cid=${encodeURIComponent(CLIENT_ID)}`, {
+    method: "DELETE",
+    keepalive: true,
+  }).catch(() => {});
+}
+
+/**
+ * 使用者反悔：停止目前的搜尋。silent：馬上要開始新的搜尋（不顯示「已取消」，畫面交給新的搜尋）。
+ * 結果已經出來、正在播必殺技影片時不算「搜尋中」，不能取消（影片可以按「跳過」）。
+ */
+function cancelSearch({ silent = false } = {}) {
+  if (!active) return;
+  const { query, controller } = active;
+  active = null;
+  currentSearch++; // 舊搜尋的迴圈看到 token 不同就直接結束
+  controller.abort();
+  sendCancel(query);
+  if (silent) return;
+  if (typeof Cutscene !== "undefined") Cutscene.stop();
+  setSearching(false);
+  resultsSection.innerHTML = "";
+  doneLoading();
+  showStatus(`已取消搜尋「${query}」。可以修改關鍵字後重新搜尋。`, false);
+  queryInput.focus();
+  queryInput.select();
+}
+
+cancelBtn.addEventListener("click", () => cancelSearch());
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && active) {
+    e.preventDefault(); // 不要順便清空搜尋框（type="search" 按 Esc 會清空）
+    cancelSearch();
+  }
+});
+// 關掉或離開網頁：搜尋還沒好就告訴伺服器不用搜了，不佔排隊名額
+window.addEventListener("pagehide", () => {
+  if (active) sendCancel(active.query);
+});
 
 // 搜尋框的輸入建議（關鍵字表與同義詞表）
 fetch("/api/keywords")
@@ -88,27 +146,38 @@ function henshinFor(query) {
 async function runSearch(rawQuery, { henshin = null } = {}) {
   const query = (rawQuery || "").trim();
   if (!query) return;
+  if (active && active.query === query) return; // 同一個查詢已經在搜尋（例如連按兩次 Enter）
+  cancelSearch({ silent: true }); // 搜尋中改搜別的詞：先取消上一個，伺服器不必把它搜完
 
   const token = ++currentSearch;
-  searchBtn.disabled = true;
+  const controller = new AbortController();
+  active = { token, query, controller };
+  setSearching(true);
   resultsSection.innerHTML = "";
   notesSection.innerHTML = "";
   notesSection.classList.add("hidden");
   expandedSection.classList.add("hidden");
-  showStatus(`正在搜尋「${query}」…`, false);
+  showStatus(`正在搜尋「${query}」…（按「取消」或 Esc 可以停止）`, false);
   showSkeleton();
   if (typeof Cutscene !== "undefined") {
     // 等待中輪播變身影片；搜尋的是某個組合時，第一支播那個型態的變身
-    Cutscene.startWaiting(query, { form: henshin || henshinFor(query), limit: budgetSeconds() });
+    Cutscene.startWaiting(query, {
+      form: henshin || henshinFor(query),
+      limit: budgetSeconds(),
+      onCancel: () => cancelSearch(),
+    });
   }
 
   const budget = budgetSeconds();
   const giveUpAt = Date.now() + budget * 1000 + EXTRA_WAIT_MS;
   try {
     while (Date.now() < giveUpAt) {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&budget=${budget}`);
-      if (token !== currentSearch) return; // 使用者已經開始新的搜尋
+      const res = await fetch(
+        `/api/search?q=${encodeURIComponent(query)}&budget=${budget}&cid=${encodeURIComponent(CLIENT_ID)}`,
+        { signal: controller.signal });
+      if (token !== currentSearch) return; // 使用者已經開始新的搜尋或取消了
       const data = await readJson(res);
+      if (token !== currentSearch) return;
 
       if (res.status === 202) {
         showProgress(data);
@@ -116,6 +185,15 @@ async function runSearch(rawQuery, { henshin = null } = {}) {
         if (token !== currentSearch) return;
         continue;
       }
+      if (res.status === 409 && data && data.error === "CANCELLED") {
+        // 等的那一次搜尋被取消了（例如同一個查詢的另一個分頁按了取消）：再問一次就會開始新的搜尋
+        await sleep(POLL_INTERVAL_MS);
+        if (token !== currentSearch) return;
+        continue;
+      }
+      // 伺服器有回應了（結果或錯誤）：不再算「搜尋中」，接下來播必殺技或爆炸影片
+      active = null;
+      setSearching(false);
       if (!res.ok) {
         showStatus((data && data.message) || `搜尋失敗（HTTP ${res.status}），請稍後再試。`, true);
         const code = data && data.error;
@@ -149,16 +227,23 @@ async function runSearch(rawQuery, { henshin = null } = {}) {
       }
       return;
     }
+    // 等太久了：前端放棄，也請伺服器停下（已抓到的網頁仍在網頁快取裡）
+    active = null;
+    setSearching(false);
+    sendCancel(query);
     showStatus("搜尋時間太長，請稍後再試一次（已抓到的網頁會保留，下次比較快）。", true);
     await fail(token, "ERROR", query, [], false, true);
   } catch (err) {
-    if (token === currentSearch) {
+    if (token === currentSearch && err.name !== "AbortError") {
+      active = null;
+      setSearching(false);
       showStatus("無法連線至伺服器，請確認網站是否正在執行。", true);
       await fail(token, "ERROR", query, [], false, true);
     }
   } finally {
     if (token === currentSearch) {
-      searchBtn.disabled = false;
+      if (active && active.token === token) active = null;
+      setSearching(false);
       doneLoading();
       const skeleton = resultsSection.querySelector(".skeleton");
       if (skeleton) skeleton.remove();

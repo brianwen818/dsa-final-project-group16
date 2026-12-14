@@ -116,6 +116,26 @@ class RealSearchEngineTest {
     }
 
     @Test
+    void cancelledSearchStopsBeforeCrawlingAndCanRunAgainAfterwards() {
+        java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
+        engine.cancelWhen(cancelled::get);
+        // 找完候選網址、還沒開始爬網時取消
+        RealSearchEngine cancelling = new RealSearchEngine(new PageFetcher(cache, 0, 200),
+                (q, limit) -> {
+                    cancelled.set(true);
+                    return List.of(SITE + "pets");
+                },
+                List.of(), keywords, dir.resolve("query-synonyms.txt"),
+                new SemanticKeywordExpander(Path.of("data", "stopwords.txt"), null, keywords)).cancelWhen(cancelled::get);
+        org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.CancellationException.class,
+                () -> cancelling.search("貓咪"));
+
+        // 取消檢查拿掉後，同一個引擎照常搜尋
+        engine.cancelWhen(null);
+        assertEquals(SITE + "ooo", engine.search("貓咪").getResults().get(0).getRootUrl());
+    }
+
+    @Test
     void fakeEngineStillWorksForStage5() {
         SearchResponse fake = new FakeSearchEngine().search("貓咪");
         String first = fake.getResults().get(0).getRootUrl();

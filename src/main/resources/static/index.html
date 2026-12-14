@@ -117,6 +117,8 @@
             required
           />
           <button id="search-btn" type="submit"><span class="btn-en" aria-hidden="true">SCAN</span>搜尋</button>
+          <!-- 搜尋中才出現（app.js）：反悔時停止這次搜尋，也可以按 Esc -->
+          <button id="cancel-btn" type="button" class="cancel-btn hidden" aria-keyshortcuts="Escape"><span class="btn-en" aria-hidden="true">STOP</span>取消</button>
         </div>
         <datalist id="keyword-options"></datalist>
         <div class="budget-row">
@@ -195,7 +197,7 @@
           <img src="/logo/09-Burakawani.jpeg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">蛇龜鱷</span><span class="combo-en">BuraKaWani</span>
         </button>
-        <button type="button" class="combo-card c-tamashii" data-q="魂組合" data-henshin="Tamashii" aria-label="搜尋魂組合" style="--pos: 55% 0%; --zoom: 1">
+        <button type="button" class="combo-card c-tamashii" data-q="魂聯組" data-henshin="Tamashii" aria-label="搜尋魂聯組" style="--pos: 55% 0%; --zoom: 1">
           <img src="/logo/10-Tamashii.jpg" alt="" loading="lazy" onerror="this.remove()" />
           <span class="combo-name">魂</span><span class="combo-en">TaMaShii</span>
         </button>

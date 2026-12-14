@@ -103,6 +103,8 @@ public class RealSearchEngine implements SearchEngine {
     // 爬蟲執行緒（RealSiteRanker 同時爬好幾個網站）也會讀寫這兩個欄位，見 timeIsUp()
     private volatile long deadline = Long.MAX_VALUE;
     private volatile boolean timeUp = false;
+    /** 使用者取消了嗎（網站用，見 cancelWhen）；爬蟲執行緒也會讀。 */
+    private volatile java.util.function.BooleanSupplier cancelled = () -> false;
 
     public RealSearchEngine(PageFetcher fetcher, SearchProvider google, List<SearchProvider> scopedProviders,
                             KeywordList keywords, Path synonymsFile, SemanticKeywordExpander expander) {
@@ -137,6 +139,15 @@ public class RealSearchEngine implements SearchEngine {
     /** 設定進度訊息的輸出（例如 System.out::println）；預設不輸出。 */
     public RealSearchEngine onProgress(Consumer<String> progress) {
         this.progress = progress;
+        return this;
+    }
+
+    /**
+     * 設定「使用者取消了嗎」的檢查（網站用；null 表示不會取消）。取消後爬蟲不再抓新網頁（同時間到），
+     * 搜尋在下一個檢查點丟出 {@link java.util.concurrent.CancellationException}，不再擴充、找圖片或做備援搜尋。
+     */
+    public RealSearchEngine cancelWhen(java.util.function.BooleanSupplier check) {
+        this.cancelled = check == null ? () -> false : check;
         return this;
     }
 
@@ -186,6 +197,7 @@ public class RealSearchEngine implements SearchEngine {
         }
         deadline = timeBudget == null ? Long.MAX_VALUE : System.currentTimeMillis() + timeBudget.toMillis();
         timeUp = false;
+        checkCancelled();
 
         // 0a. 攻擊字串、提示詞注入、髒話、只有注音：連網前就擋下（不送到外部搜尋網站）
         InputGuard.Kind guard = InputGuard.classify(original);
@@ -292,6 +304,7 @@ public class RealSearchEngine implements SearchEngine {
         Set<String> urls = new LinkedHashSet<>(finder.find(query, QueryScope.scopedQueries(analysis, topic,
                 CandidateFinder.MAX_QUERY_VARIANTS, franchiseMode ? QueryScope.FRANCHISE : QueryScope.TOPIC)));
         progress.accept("候選網址 " + urls.size() + " 個（查詢寫法：" + queryKeyword.getForms() + "）");
+        checkCancelled();
 
         // 2. 建樹排名
         // 假面騎士備援搜尋：網頁只要提到假面騎士就算相關（不用 OOO 的關鍵字表）
@@ -304,6 +317,7 @@ public class RealSearchEngine implements SearchEngine {
         // 假面騎士備援搜尋不擴充（擴充詞與再搜尋都以 OOO 為範圍），也比較快
         int maxRounds = franchiseMode ? 0 : SemanticKeywordExpander.MAX_ITERATIONS;
         for (int round = 1; round <= maxRounds; round++) {
+            checkCancelled();
             if (timeIsUp()) {
                 break;
             }
@@ -339,6 +353,7 @@ public class RealSearchEngine implements SearchEngine {
             results = rank(urls, keywords, queryKeyword, terms, exclusions);
         }
         lastRounds = List.copyOf(rounds);
+        checkCancelled();
 
         // 5. 最終結果、段落與圖片
         results = SiteResults.sortScorableFirst(SiteResults.dropRedirectDuplicates(results));
@@ -375,6 +390,7 @@ public class RealSearchEngine implements SearchEngine {
         List<Passage> best = response.getBestPassages(RELATED_PASSAGES);
         boolean onlyCommerce = !best.isEmpty() && best.stream().allMatch(com.group16.ooosearch.model.SourceQuality::isCommerce);
         if (best.isEmpty() || (onlyCommerce && !inFallback)) {
+            checkCancelled(); // 接下來的聯想與備援搜尋都要再連網，取消了就不做
             if (onlyCommerce && !inFallback) {
                 response.withoutBestAnswers();
             }
@@ -642,11 +658,21 @@ public class RealSearchEngine implements SearchEngine {
 
     /** 超過時間上限了嗎（第一次超過時記錄下來，回應會標成不完整）。多個爬蟲執行緒會同時呼叫。 */
     private synchronized boolean timeIsUp() {
+        if (cancelled.getAsBoolean()) {
+            return true; // 使用者取消：爬蟲和時間到一樣停下，搜尋在下一個 checkCancelled() 結束
+        }
         if (!timeUp && System.currentTimeMillis() > deadline) {
             timeUp = true;
             progress.accept("已達時間上限，改用目前抓到的網頁排名");
         }
         return timeUp;
+    }
+
+    /** 使用者取消了就丟出 CancellationException（放在搜尋的各個步驟之間）。 */
+    private void checkCancelled() {
+        if (cancelled.getAsBoolean()) {
+            throw new java.util.concurrent.CancellationException("使用者取消了搜尋");
+        }
     }
 
     /** 查詢怎麼被理解的說明（只說明使用者可能意外的部分：多詞、部分比對、錯字、翻譯、時間上限）。 */
