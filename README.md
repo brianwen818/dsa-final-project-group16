@@ -730,12 +730,13 @@ notes/homeworks/
 | 第一次：放 token | 在專案根目錄建立 `.env`，內容一行 `TUNNEL_TOKEN=<通道 token>`（`.env` 在 `.gitignore` 裡，不會進 git） |
 | 視窗 1：啟動網站 | `.\mvnw.cmd spring-boot:run` |
 | 視窗 2：開通道 | `powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1`（從 `.env` 讀 token，不會印在畫面上） |
+| 視窗 3：預熱網站 | `powershell -ExecutionPolicy Bypass -File .\warm-up-site.ps1`（透過網站依序搜尋首頁卡片與 `data/demo-queries.txt`，結果留在網站的記憶體快取，Demo 時點卡片馬上有結果；加 `-CardsOnly` 只搜首頁卡片。**每次重開網站都要再跑一次**） |
 | 結束 | 兩個視窗各按 `Ctrl+C` |
 
 - **通道 token**（只放在本機 `.env`）在 Cloudflare 後台 → Zero Trust → 網路功能 → Tunnels → `ooo-search` 的「Tunnel 令牌」。拿到 token 的人就能讓 `ooo-search.com` 指向他的電腦，**不要貼到群組或放進 git**；外洩時在同一頁按「輪換 Token」。
 - **換電腦**：那台電腦要能跑網站（JDK 21 以上、`git clone`），並照上一節「網站素材」下載解壓素材，再複製快取 `data/cache/`（或先跑 `WarmUpMain` 預熱），在那台電腦建立自己的 `.env`，再執行上面兩個視窗。**兩台不要同時開通道**，Cloudflare 會把訪客隨機分給兩台。
 - 網址轉送設定（`ooo-search.com` → `http://localhost:8080`）存在 Cloudflare 後台的「路由」，不在電腦上。服務 URL 必須是 `http`，填成 `https` 會變成 502。
-- Demo 前：電腦接電源並關閉睡眠、先跑 `WarmUpMain`、在教室的網路試一次。萬一通道開不起來，直接投影 `http://localhost:8080`。
+- Demo 前：電腦接電源並關閉睡眠；網站啟動後跑 `warm-up-site.ps1`（`WarmUpMain` 只預熱網頁快取，網站重開後的記憶體快取要靠這支）；在教室的網路試一次。萬一通道開不起來，直接投影 `http://localhost:8080`。
 
 ### 預期輸出
 
@@ -826,7 +827,7 @@ notes/homeworks/
 - [x] Stage 5：網站上線（網站 PR #3；2026-12-13 透過 Cloudflare Tunnel 公開於 https://ooo-search.com）
 - [x] 計分改良：長度正規化＋標題加權（2026-12-14，[報告](notes/stage-reports/2026-12-14-scoring-report.md)）
 - [ ] Stage 6：與 LLM 比較
-- [x] PPT 完稿（2026-12-14 重做：16 頁 HTML 簡報＋3 頁附錄，見 [docs/presentation/](docs/presentation/)）
+- [x] PPT 完稿（2026-12-14 改成 PPTX：17 頁＋3 頁附錄，由 `docs/presentation/build_deck.py` 產生，可上傳 Google Slides，見 [docs/presentation/](docs/presentation/TODO.md)）
 - [ ] 最終 Demo（12/17）
 - [ ] 指定 PPT 與上台報告的負責人
 

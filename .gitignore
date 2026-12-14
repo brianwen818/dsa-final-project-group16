@@ -31,3 +31,7 @@ src/main/resources/bomb/
 src/main/resources/logo/
 # 素材打包檔（從雲端硬碟下載，解壓後可刪；見 README「網站素材」）
 ooo-media-resources.zip
+# 期末簡報：.pptx 內含影片、build/ 是影片封面與含官方圖片的截圖（版權不屬於本組，不上傳 GitHub）
+# 重新產生：py docs/presentation/build_deck.py
+docs/presentation/*.pptx
+docs/presentation/build/

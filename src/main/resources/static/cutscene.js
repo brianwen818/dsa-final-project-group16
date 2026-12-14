@@ -3,7 +3,8 @@
  *   等待中：henshin/henshin-by-form/ 洗牌輪播，一支播完換下一支；整輪每支都播過一次才重新洗牌（重新整理也記得）。
  *   搜尋的是某個組合（點組合卡片，或查詢裡有組合名稱）時，第一支固定播那個型態的變身，之後才照洗牌順序。
  *   搜尋成功：接 super-kick/ 的必殺技影片，也是洗牌輪播（三支都播過才重新洗牌，2026-12-14）；
- *   結果先在影片底下排好，影片一播完就看到結果。
+ *   結果先在影片底下排好，影片一播完就看到結果。結果好了、變身還在播時就先預載這支影片；
+ *   必殺技要整段播完才收起，正常的緩衝不會被當成卡住（FINALE_STALL_MS，2026-12-14）。
  *   搜尋失敗：接 bomb/ 的影片，播完再放必殺技動畫與說明卡（finisher.js）。
  * 結果好了之後，變身影片播完才接結尾影片（2026-12-14：原本播 3 秒就自動切，點組合卡片時看不完變身）；
  * 想早點看結果就按「跳過」或 Esc。
@@ -39,10 +40,17 @@ const Cutscene = (() => {
   };
   /** 各種影片的音量倍數（影片本身的音量最大只到 1，要更大聲得經過 Web Audio）。super-kick 的影片比較小聲。 */
   // 2026-12-10：必殺技 2 倍還是偏小聲，調到 3 倍；2026-12-14：爆炸影片原本沒設定（1 倍）太小聲，也調到 3 倍。
+  // 2026-12-14（晚）：使用者希望必殺技與爆炸影片再大聲一點，兩者都調到 5 倍（約 +4.4 dB）。
   // 放大後由限幅器（unlockSound）壓住峰值，不會破音
-  const KIND_GAIN = { kick: 3, bomb: 3 };
+  const KIND_GAIN = { kick: 5, bomb: 5 };
   /** 保險：結果好了、變身影片卻卡住（一直沒開始播，或這麼久都沒有進度）時，就直接出招。 */
   const STUCK_MS = 8000;
+  /**
+   * 保險：結尾影片（必殺技、爆炸）這麼久都沒有任何進度（沒在播、也沒在下載）才放棄、直接顯示結果。
+   * 2026-12-14：原本「6 秒內沒開始播」或「5 秒沒有播放進度」就收起，透過 ooo-search.com（Cloudflare Tunnel）
+   * 載入 14 MB 的影片時，正常的緩衝也會被當成卡住，必殺技播到一半就跳到結果。改成下載進度也算進度，等久一點。
+   */
+  const FINALE_STALL_MS = 15000;
 
   // 變身影片的洗牌袋：還沒播的影片（照順序取），整輪播完才重新洗牌；存在 localStorage，重新整理也記得
   const BAG_KEY = "ooo-henshin-bag";
@@ -71,6 +79,11 @@ const Cutscene = (() => {
 
   let failures = 0; // 變身影片連續載入失敗的次數，全部壞掉就停止
   let pendingKind = null; // 搜尋已經結束，變身播完後要接的影片種類
+  let pendingSrc = null; // 變身播完後要接的那支結尾影片（已經開始預載）
+  // 預載用的影片元素（不放進畫面）：變身還在播時先下載結尾影片，透過 Tunnel 播放時比較不會緩衝
+  const preloader = document.createElement("video");
+  preloader.preload = "auto";
+  preloader.muted = true;
   let resolveFinale = null;
   let startedAt = 0;
   let timer = null;
@@ -349,7 +362,23 @@ const Cutscene = (() => {
     const done = resolveFinale;
     resolveFinale = null;
     pendingKind = null;
+    clearPreload();
     if (done) done(played);
+  }
+
+  /** 先下載結尾影片（變身播完才會用到）。 */
+  function preload(src) {
+    pendingSrc = src;
+    preloader.src = CLIPS[fileOf(src)]?.start > 0 ? `${src}#t=${CLIPS[fileOf(src)].start}` : src;
+    preloader.load();
+  }
+
+  function clearPreload() {
+    pendingSrc = null;
+    if (preloader.getAttribute("src")) {
+      preloader.removeAttribute("src");
+      preloader.load();
+    }
   }
 
   /**
@@ -402,22 +431,21 @@ const Cutscene = (() => {
       if (done) done(false);
       return;
     }
-    close(true);
+    // 變身影片播放時已經預載好的那支（finale() 選的）；沒有就現在從洗牌袋取
+    const src = pendingSrc && list.includes(pendingSrc) ? pendingSrc : pickFinale(kind, list);
+    close(true); // 會清掉 pendingSrc 與預載
     resolveFinale = done;
     mode = "finale";
     markFinale(kind);
     show();
-    playSrc(pickFinale(kind, list), kind);
-    // 保險：影片 6 秒內都沒開始播（瀏覽器擋住、檔案壞掉），就直接顯示結果，不讓結果卡在黑幕後面
+    playSrc(src, kind);
+    // 保險：FINALE_STALL_MS 都沒有任何進度（沒開始播、沒在下載，或播到一半卡死）才直接顯示結果，
+    // 不讓結果卡在黑幕後面；這段影片不能跳過，卡住就沒有別的出路。還在下載、緩衝中不算卡住
     const playing = session;
-    setTimeout(() => {
-      if (playing === session && !started) close();
-    }, 6000);
-    // 保險：播到一半卡住（5 秒沒有進度）也直接顯示結果；這段影片不能跳過，卡住就沒有別的出路
     lastProgressAt = Date.now();
     const watchdog = setInterval(() => {
       if (playing !== session) clearInterval(watchdog);
-      else if (started && !video.paused && Date.now() - lastProgressAt > 5000) close();
+      else if ((!started || !video.paused) && Date.now() - lastProgressAt > FINALE_STALL_MS) close();
     }, 1000);
   }
 
@@ -441,7 +469,12 @@ const Cutscene = (() => {
 
   video.addEventListener("playing", () => {
     started = true;
+    lastProgressAt = Date.now();
     if (mode === "waiting") failures = 0;
+  });
+  // 下載有進度也算有進度：緩衝中（還在下載）不會被保險機制當成卡住
+  video.addEventListener("progress", () => {
+    if (video.getAttribute("src")) lastProgressAt = Date.now();
   });
   video.addEventListener("ended", onClipEnd);
   video.addEventListener("timeupdate", () => {
@@ -524,6 +557,8 @@ const Cutscene = (() => {
       updateCancel();
       if (!now && (mode === "starting" || mode === "waiting")) {
         pendingKind = kind;
+        const finaleList = lists[kind] || [];
+        if (finaleList.length) preload(pickFinale(kind, finaleList));
         markReady(kind);
         if (mode === "waiting") updateSkip();
         // 保險：變身影片卡住時不讓結果一直卡在黑幕後面。正常播放中的影片不會被切掉，只有

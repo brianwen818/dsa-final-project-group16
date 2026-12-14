@@ -1,10 +1,12 @@
 package com.group16.ooosearch.web;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 背景音樂、搜尋動畫影片與標題 logo：把 src/main/resources/ 底下的素材資料夾開放給網頁使用。
@@ -23,8 +25,11 @@ public class MediaConfig implements WebMvcConfigurer {
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/music/**").addResourceLocations("classpath:/music/");
         registry.addResourceHandler("/logo/**").addResourceLocations("classpath:/logo/");
+        // 影片讓瀏覽器存 1 小時：cutscene.js 在變身影片播放時先預載結尾影片，正式播放時才能直接用下載好的部分
+        // （沒有 Cache-Control 時，瀏覽器可能重新下載，透過 Cloudflare Tunnel 會緩衝）
         CUTSCENE_FOLDERS.forEach((kind, folder) -> registry
                 .addResourceHandler("/cutscene/" + kind + "/**")
-                .addResourceLocations("classpath:/" + folder));
+                .addResourceLocations("classpath:/" + folder)
+                .setCacheControl(CacheControl.maxAge(1, TimeUnit.HOURS)));
     }
 }
