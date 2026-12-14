@@ -333,6 +333,7 @@ public class RealSearchEngine implements SearchEngine {
             if (newTerms.isEmpty()) {
                 break;
             }
+            KeywordList previousKeywords = keywords;
             expanded.addAll(newTerms);
             List<Keyword> merged = new ArrayList<>(keywords.toList());
             merged.addAll(newTerms);
@@ -350,7 +351,18 @@ public class RealSearchEngine implements SearchEngine {
             }
             rounds.add(new ExpansionRound(round, newTerms, expander.getLastRelevance(), newUrls));
             progress.accept("第 " + round + " 輪擴充：" + names(newTerms) + "，再搜尋找到 " + newUrls.size() + " 個新網址");
-            results = rank(urls, keywords, queryKeyword, terms, exclusions);
+            List<SiteResult> reranked = rank(urls, keywords, queryKeyword, terms, exclusions);
+            if (timeIsUp() && reranked.size() < results.size()) {
+                // 時間在重新排名途中用完：還沒輪到的網站沒有爬（RealSiteRanker 直接略過），新排名缺了一部分網站，
+                // 甚至是空的。保留上一輪完整的排名與關鍵字，這一輪的擴充不算數（2026-12-14 修正）
+                checkCancelled();
+                progress.accept("時間上限內來不及重新排名，保留上一輪的結果");
+                keywords = previousKeywords;
+                expanded.removeAll(newTerms);
+                rounds.remove(rounds.size() - 1);
+                break;
+            }
+            results = reranked;
         }
         lastRounds = List.copyOf(rounds);
         checkCancelled();

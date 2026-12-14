@@ -76,7 +76,27 @@ public class NdcgEvaluator {
 
     // ---------- 步驟 1：評分表 ----------
 
+    /**
+     * 評分表裡已經評過的分數：(查詢, 網址) → "rel1,rel2"。網頁的相關程度和它排第幾名無關，
+     * 所以改了排名公式後重新產生評分表時沿用舊分數，只有新進前 10 名的網頁要再評（2026-12-14）。
+     */
+    private static Map<String, String> existingRatings() throws IOException {
+        Map<String, String> ratings = new LinkedHashMap<>();
+        if (!Files.exists(SHEET)) {
+            return ratings;
+        }
+        for (List<String> cols : readCsv(SHEET)) {
+            if (cols.size() >= 5 && !(cols.get(3).isBlank() && cols.get(4).isBlank())) {
+                ratings.put(cols.get(0) + "\t" + cols.get(2), cols.get(3) + "," + cols.get(4));
+            }
+        }
+        return ratings;
+    }
+
     private static void writeSheet() throws IOException {
+        Map<String, String> previous = existingRatings();
+        int reused = 0;
+        int blank = 0;
         List<String> queries = googleQueries();
         RealSearchEngine engine = RealSearchEngine.createDefault().onProgress(m -> System.err.println("    " + m));
         CachedGoogleProvider google = new CachedGoogleProvider();
@@ -99,13 +119,20 @@ public class NdcgEvaluator {
             Collections.shuffle(shuffled, random);
             int item = 1;
             for (String url : shuffled) {
-                sheet.add(csv(query) + "," + item++ + "," + csv(url) + ",,");
+                String rated = previous.get(query + "\t" + url);
+                if (rated != null) {
+                    reused++;
+                } else {
+                    blank++;
+                }
+                sheet.add(csv(query) + "," + item++ + "," + csv(url) + "," + (rated == null ? "," : rated));
                 sources.add(csv(query) + "," + csv(url) + "," + rankOf(googleTop, url) + "," + rankOf(ourTop, url));
             }
         }
         Files.write(SHEET, sheet, StandardCharsets.UTF_8);
         Files.write(SOURCES, sources, StandardCharsets.UTF_8);
         System.out.println("已輸出 " + SHEET + "（給評分者）與 " + SOURCES + "（名次對照，評分前不要打開）");
+        System.out.println("沿用舊分數 " + reused + " 頁，需要評分 " + blank + " 頁");
     }
 
     private static List<String> googleQueries() throws IOException {

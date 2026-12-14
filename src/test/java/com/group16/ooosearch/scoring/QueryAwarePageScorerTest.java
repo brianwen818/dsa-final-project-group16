@@ -52,6 +52,16 @@ class QueryAwarePageScorerTest {
     }
 
     @Test
+    void queryInTheTitleCountsTitleWeightTimes() {
+        PageResult result = scorer.score(new WebPage("https://example.com", "貓咪圖鑑", "<p>假面騎士OOO 的貓。</p>"),
+                keywords);
+
+        int q = 1 + KeywordPageScorer.TITLE_WEIGHT; // 正文 1 次 + 標題 1 次 × β
+        assertEquals(q, result.getCount(scorer.queryLabel()));
+        assertEquals(5 * (QueryAwarePageScorer.ALPHA + Math.log(1 + q)), result.getScore(), 1e-9);
+    }
+
+    @Test
     void queryCountRespectsExclusionWords() {
         QueryAwarePageScorer ankh = new QueryAwarePageScorer(new Keyword("安卡", 1));
         PageResult result = ankh.score(new WebPage("https://example.com", "", "<p>OOO 安卡拉</p>"), keywords);

@@ -135,6 +135,50 @@ class RealSearchEngineTest {
         assertEquals(SITE + "ooo", engine.search("貓咪").getResults().get(0).getRootUrl());
     }
 
+    /** 每一輪都擴充出同一個詞的擴充器（讓測試一定會走到「擴充後重新排名」）。 */
+    private SemanticKeywordExpander alwaysExpands(String term) {
+        return new SemanticKeywordExpander(Path.of("data", "stopwords.txt"), null, keywords) {
+            @Override
+            public KeywordList expand(List<com.group16.ooosearch.model.WebPage> pages, KeywordList original,
+                                      List<com.group16.ooosearch.model.WebPage> background) {
+                return original;
+            }
+
+            @Override
+            public List<Keyword> getLastExpandedKeywords() {
+                return List.of(new Keyword(term, 1.0));
+            }
+        };
+    }
+
+    /** 2026-12-14 修正：時間在擴充後的重新排名途中用完時，原本會把上一輪完整的排名換成空的。 */
+    @Test
+    void runningOutOfTimeDuringARerankKeepsThePreviousRanking() {
+        List<String> progress = new ArrayList<>();
+        java.util.concurrent.atomic.AtomicInteger scopedCalls = new java.util.concurrent.atomic.AtomicInteger();
+        RealSearchEngine slowExpansion = new RealSearchEngine(new PageFetcher(cache, 0, 200),
+                (q, limit) -> List.of(SITE + "pets"),
+                List.of((q, limit) -> {
+                    if (scopedCalls.incrementAndGet() > 2) { // 第一次找候選網址之後的呼叫：擴充詞再搜尋
+                        try {
+                            Thread.sleep(1500); // 超過時間上限
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
+                    return List.of(SITE + "ooo", SITE + "plain");
+                }),
+                keywords, dir.resolve("query-synonyms.txt"), alwaysExpands("貓系"))
+                .withTimeBudget(java.time.Duration.ofMillis(1000)).onProgress(progress::add);
+
+        SearchResponse response = slowExpansion.search("貓咪");
+
+        assertTrue(progress.contains("時間上限內來不及重新排名，保留上一輪的結果"), progress.toString());
+        assertTrue(slowExpansion.getLastRounds().isEmpty()); // 被放棄的那一輪不算
+        assertEquals(SITE + "ooo", response.getResults().get(0).getRootUrl());
+        assertFalse(response.getPassages(SITE + "ooo").isEmpty());
+    }
+
     @Test
     void fakeEngineStillWorksForStage5() {
         SearchResponse fake = new FakeSearchEngine().search("貓咪");

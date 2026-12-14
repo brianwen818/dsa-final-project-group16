@@ -63,6 +63,7 @@ table{border-collapse:collapse;width:100%;font-size:25px}
 th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.4}
 th{color:var(--yellow);font-weight:800;background:#ffffff0d}
 td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+table.compact{font-size:21px}table.compact th,table.compact td{padding:7px 10px;white-space:nowrap}
 tr.win td{color:#fff}
 .tag{display:inline-block;padding:3px 14px;border-radius:999px;font-size:21px;font-weight:800;border:2px solid var(--c);color:var(--c);margin:0 6px 6px 0}
 .shot{border-radius:14px;border:2px solid var(--line);box-shadow:0 20px 50px #000a;display:block;max-width:100%}
@@ -142,7 +143,7 @@ tr.win td{color:#fff}
   <h1>核心想法：任何詞都接回 OOO</h1>
   <div class="grid g55" style="align-items:start">
     <div>
-      <div class="formula" style="margin-bottom:26px"><i>網頁分數</i> = OOO 分數 × 查詢詞相關度<span class="cm">S<sub>q</sub>(p) = S(p) × (0.1 + ln(1 + q(p)))　　S：OOO 關鍵字分數，q：查詢詞出現次數</span></div>
+      <div class="formula" style="margin-bottom:26px"><i>網頁分數</i> = OOO 分數 × 查詢詞相關度<span class="cm">S<sub>q</sub>(p) = S(p) × (0.1 + ln(1 + q(p)))　　S：OOO 關鍵字分數，q：查詢詞出現次數（標題一次算 10 次）</span></div>
       <ul>
         <li>只談 OOO、沒提到查詢詞 → 只留 <b>10%</b>（不設 0，爬蟲才會往下找子頁）</li>
         <li>只提到查詢詞、和 OOO 無關 → <b>0 分</b></li>
@@ -166,8 +167,8 @@ tr.win td{color:#fff}
 </section>
 
 <!-- 4 Stage 1 -->
-<section class="slide" style="--c:var(--red)" data-chap="Stage 1" data-notes="Stage 1 單頁計分：用 Stack 抽正文，HashMap 合併同義詞，Boyer-Moore 找位置，長的寫法先比對避免重複計算。權重用維基統計 OOO 的專屬程度算出來。右邊是實際結果，兩個對照組都排在後面。">
-  <h1>Stage 1：單一網頁排名<small>分數 = Σ 權重 × 出現次數</small></h1>
+<section class="slide" style="--c:var(--red)" data-chap="Stage 1" data-notes="Stage 1 單頁計分：用 Stack 抽正文，HashMap 合併同義詞，Boyer-Moore 找位置，長的寫法先比對避免重複計算。權重用維基統計 OOO 的專屬程度算出來。最後加了長度正規化和標題加權：日版維基原本只因為長就是台版的 3.4 倍，現在兩者相近；只在正文客串的假面騎士W，被標題就寫著 OOO 的短文超過。">
+  <h1>Stage 1：單一網頁排名<small>S(p) = Σ 權重 × ( 正文次數 ÷ N(p) ＋ 10 × 標題次數 )</small></h1>
   <div class="grid g55">
     <div>
       <ul>
@@ -175,6 +176,8 @@ tr.win td{color:#fff}
         <li><b>HashMap</b> 同義詞表：安卡／Ankh／アンク → 同一個關鍵字</li>
         <li><b>Boyer-Moore</b> 找位置（HW3）；<b>長的寫法先比對</b>，用 <code>boolean[]</code> 標記用過的位置</li>
         <li>英文要求字界：Birth 不會比對到 Birthday</li>
+        <li><b>長度正規化</b>：比平均長 x 倍，正文分數 ÷（0.25 + 0.75x）</li>
+        <li><b>標題加權</b>：標題裡的關鍵字一次算 10 次</li>
       </ul>
       <div class="panel" style="margin-top:22px;--c:var(--yellow)">
         <h3>權重由統計決定，不憑感覺</h3>
@@ -182,21 +185,22 @@ tr.win td{color:#fff}
       </div>
     </div>
     <div class="panel">
-      <table>
-        <tr><th>名次</th><th>網頁</th><th class="r">分數</th></tr>
-        <tr class="win"><td>1</td><td>日版維基（參考）</td><td class="r">7661.4</td></tr>
-        <tr class="win"><td>2</td><td>台版維基（參考）</td><td class="r">2275.4</td></tr>
-        <tr class="win"><td>3</td><td>Kamen Rider Wiki（英文）</td><td class="r">1669.0</td></tr>
-        <tr><td>4</td><td>萌娘百科（簡體）</td><td class="r">545.8</td></tr>
-        <tr><td>5</td><td>巴哈姆特心得文</td><td class="r">464.5</td></tr>
-        <tr><td>6</td><td>PTT 特攝板心得文</td><td class="r">141.9</td></tr>
-        <tr><td>7</td><td>巴哈姆特動畫瘋資料庫</td><td class="r">109.2</td></tr>
-        <tr><td>8</td><td class="dim">對照組：假面騎士W（只有客串）</td><td class="r">94.2</td></tr>
-        <tr><td>9</td><td class="dim">對照組：安卡拉（排除詞）</td><td class="r">17.6</td></tr>
+      <table class="compact">
+        <tr><th>#</th><th>網頁</th><th class="r">新分數</th><th class="r">原公式（名次）</th></tr>
+        <tr class="win"><td>1</td><td>台版維基（參考）</td><td class="r">989.8</td><td class="r dim">2275.4（2）</td></tr>
+        <tr class="win"><td>2</td><td>日版維基（13 萬字）</td><td class="r">818.3</td><td class="r dim">7661.4（1）</td></tr>
+        <tr class="win"><td>3</td><td>Kamen Rider Wiki（英文）</td><td class="r">778.7</td><td class="r dim">1669.0（3）</td></tr>
+        <tr><td>4</td><td>萌娘百科（簡體）</td><td class="r">595.8</td><td class="r dim">545.8（4）</td></tr>
+        <tr><td>5</td><td>巴哈姆特心得文</td><td class="r">552.5</td><td class="r dim">464.5（5）</td></tr>
+        <tr><td>6</td><td>PTT 特攝板心得文</td><td class="r">191.9</td><td class="r dim">141.9（6）</td></tr>
+        <tr><td>7</td><td>巴哈姆特動畫瘋資料庫</td><td class="r">159.2</td><td class="r dim">109.2（7）</td></tr>
+        <tr><td>8</td><td>心得短文（標題：假面騎士OOO心得）</td><td class="r">63.8</td><td class="r dim">13.8（10）</td></tr>
+        <tr><td>9</td><td class="dim">對照組：假面騎士W（只有客串）</td><td class="r">17.5</td><td class="r dim">94.2（8）</td></tr>
+        <tr><td>10</td><td class="dim">對照組：安卡拉（排除詞）</td><td class="r">3.9</td><td class="r dim">17.6（9）</td></tr>
       </table>
     </div>
   </div>
-  <div class="src">cli/Stage1Main，10 個網址（data/stage1-urls.txt），2026-12-14 執行；權重計算見 cli/KeywordSeedAnalyzer</div>
+  <div class="src">cli/Stage1Main（data/stage1-urls.txt），2026-12-14 執行；權重：cli/KeywordSeedAnalyzer；新舊對照：notes/stage-reports/2026-12-14-scoring-report.md</div>
 </section>
 
 <!-- 5 Stage 2 -->
@@ -233,12 +237,13 @@ tr.win td{color:#fff}
       <h3>查「假面騎士OOO」：Google vs 我們</h3>
       <table>
         <tr><th>網頁</th><th class="r">Google</th><th class="r">我們</th></tr>
-        <tr class="win"><td>日版維基 仮面ライダーオーズ/OOO</td><td class="r dim">—</td><td class="r"><b>1</b></td></tr>
-        <tr class="win"><td>中文維基 假面騎士OOO角色列表</td><td class="r dim">—</td><td class="r"><b>2</b></td></tr>
-        <tr><td>中文維基 假面騎士OOO</td><td class="r">1</td><td class="r">3</td></tr>
+        <tr class="win"><td>中文維基 假面騎士OOO角色列表</td><td class="r dim">—</td><td class="r"><b>1</b></td></tr>
+        <tr class="win"><td>萌娘百科 假面骑士OOO</td><td class="r dim">—</td><td class="r"><b>2</b></td></tr>
+        <tr class="win"><td>日版維基 仮面ライダーオーズ/OOO</td><td class="r dim">—</td><td class="r"><b>3</b></td></tr>
+        <tr><td>中文維基 假面騎士OOO</td><td class="r">1</td><td class="r">4</td></tr>
         <tr><td>百度百科（擋爬蟲，抓不到內容）</td><td class="r">2</td><td class="r">18</td></tr>
-        <tr><td>中華電信 MOD 播放頁</td><td class="r">3</td><td class="r">15</td></tr>
-        <tr><td>LINE TV 播放頁</td><td class="r">5</td><td class="r">16</td></tr>
+        <tr><td>中華電信 MOD 播放頁</td><td class="r">3</td><td class="r">12</td></tr>
+        <tr><td>LINE TV 播放頁</td><td class="r">5</td><td class="r">13</td></tr>
       </table>
       <p class="mute" style="font-size:20px;margin-top:8px">「—」：不在 Google 前 20 名，由 DuckDuckGo 或維基搜尋找到</p>
     </div>
@@ -377,7 +382,7 @@ tr.win td{color:#fff}
 </section>
 
 <!-- 12 NDCG -->
-<section class="slide" style="--c:var(--yellow)" data-chap="Achievement" data-notes="有沒有贏過 Google？用 NDCG@10 盲評，5 個查詢共 92 頁打亂匿名。平均 0.840 對 0.515，5 題贏 4 題。要說明：評分者是兩個 AI 評分代理，不是真人。">
+<section class="slide" style="--c:var(--yellow)" data-chap="Achievement" data-notes="有沒有贏過 Google？用 NDCG@10 盲評，5 個查詢共 92 頁打亂匿名。改成新的計分公式後重算：平均 0.828 對 0.510，5 題全贏。要說明：評分者是兩個 AI 評分代理，不是真人。">
   <h1>成果①：贏過 Google 了嗎？<small>NDCG@10 盲評，5 個查詢</small></h1>
   <div class="grid g64" style="align-items:center">
     <svg class="bars" viewBox="0 0 1060 560" width="1060" height="560">
@@ -393,18 +398,18 @@ tr.win td{color:#fff}
     <div>
       <div class="panel neon" style="text-align:center;margin-bottom:22px">
         <div class="dim" style="font-size:26px">平均 NDCG@10</div>
-        <div style="font-size:30px;margin-top:6px"><span class="dim">Google</span> <b style="font-size:58px;color:#d8d3ee">0.515</b></div>
-        <div style="font-size:30px"><span class="dim">我們</span> <b style="font-size:76px;color:var(--yellow)">0.840</b></div>
-        <div style="font-size:26px;margin-top:6px">5 題贏 4 題</div>
+        <div style="font-size:30px;margin-top:6px"><span class="dim">Google</span> <b style="font-size:58px;color:#d8d3ee">0.510</b></div>
+        <div style="font-size:30px"><span class="dim">我們</span> <b style="font-size:76px;color:var(--yellow)">0.828</b></div>
+        <div style="font-size:26px;margin-top:6px">5 題全贏</div>
       </div>
       <ul style="font-size:23px">
         <li>92 頁打亂、匿名，0～3 分</li>
         <li>評分者：<b>2 個獨立的 AI 評分代理</b>（不是真人），一致度 κ = 0.985</li>
-        <li>19 頁擋爬蟲只能推定，全部只在 Google 名單；全給 3 分仍是 0.729 對 0.665</li>
+        <li>19 頁擋爬蟲只能推定，全部只在 Google 名單；全給 3 分仍是 0.720 對 0.659</li>
       </ul>
     </div>
   </div>
-  <div class="src">evaluation/ndcg-results.md、notes/stage-reports/stage3-report.md 第 9 節</div>
+  <div class="src">evaluation/ndcg-results.md；新計分公式（2026-12-14），做法見 notes/stage-reports/2026-12-14-scoring-report.md 第 5 節</div>
 </section>
 
 <!-- 13 LLM -->
@@ -431,7 +436,7 @@ tr.win td{color:#fff}
 </section>
 
 <!-- 14 資料結構 -->
-<section class="slide" style="--c:var(--purple)" data-chap="Data Structures" data-notes="這頁整理用到的資料結構：Stack、Queue、樹的後序走訪、HashMap、PriorityQueue、Graph、Boyer-Moore 和 LCS 動態規劃。整個專案 78 個 Java 檔，387 個測試全部通過。">
+<section class="slide" style="--c:var(--purple)" data-chap="Data Structures" data-notes="這頁整理用到的資料結構：Stack、Queue、樹的後序走訪、HashMap、PriorityQueue、Graph、Boyer-Moore 和 LCS 動態規劃。整個專案 79 個 Java 檔，387 個測試全部通過。">
   <h1>課堂學的資料結構，都用在哪裡</h1>
   <table style="font-size:25px">
     <tr><th style="width:24%">資料結構／演算法</th><th>用在哪裡</th><th style="width:18%">課程</th></tr>
@@ -444,14 +449,14 @@ tr.win td{color:#fff}
     <tr><td><b>Boyer-Moore</b></td><td>數關鍵字（<code>WordCounter</code>）；攔截攻擊字串（<code>InputGuard</code>）</td><td>HW3</td></tr>
     <tr><td><b>LCS 動態規劃・LRU</b></td><td>錯字相似度；搜尋結果快取（<code>LinkedHashMap</code> 存取順序）</td><td>—</td></tr>
   </table>
-  <p style="margin-top:20px;font-size:26px"><span class="tag" style="--c:var(--green)">78 個 Java 檔</span><span class="tag" style="--c:var(--yellow)">387 個 JUnit 測試全部通過</span><span class="tag" style="--c:var(--cyan)">類別圖：附錄 C</span></p>
+  <p style="margin-top:20px;font-size:26px"><span class="tag" style="--c:var(--green)">79 個 Java 檔</span><span class="tag" style="--c:var(--yellow)">414 個 JUnit 測試全部通過</span><span class="tag" style="--c:var(--cyan)">類別圖：附錄 C</span></p>
 </section>
 
 <!-- 15 限制 -->
-<section class="slide" style="--c:var(--red)" data-chap="Limitations" data-notes="限制：長頁面占便宜，改良公式會改變全部排名所以還沒換；新詞第一次很慢，靠快取和預熱；段落會被截斷；評估的評分者是 AI，還需要真人複核。">
+<section class="slide" style="--c:var(--red)" data-chap="Limitations" data-notes="限制：計分參數只用 10 個網頁和 5 個查詢檢查過，樣本小；新詞第一次很慢，靠快取和預熱；段落會被截斷；評估的評分者是 AI，還需要真人複核。">
   <h1>限制與下一步</h1>
   <div class="grid g2">
-    <div class="panel neon" style="--c:var(--red)"><h2>長頁面占便宜</h2><p>日版維基 7661 分，萌娘百科 546 分（約 14 倍），主要差在長度。<br>Proposal 的改良公式（對數詞頻 × 涵蓋度）試算可縮到約 2.6 倍；會改變全部排名，尚未採用</p></div>
+    <div class="panel neon" style="--c:var(--red)"><h2>計分參數的樣本小</h2><p>已加上長度正規化與標題加權（b = 0.75、β = 10）。<br>只用 Stage 1 的 10 頁與 5 個查詢檢查；日常詞（貓咪）還沒有 Google 對照</p></div>
     <div class="panel neon" style="--c:var(--yellow)"><h2>新詞第一次很慢</h2><p>要即時爬網站：約 35～150 秒。<br>靠網頁快取、Demo 前預熱（<code>WarmUpMain</code>）、排隊與等待動畫</p></div>
     <div class="panel neon" style="--c:var(--cyan)"><h2>段落會被截斷</h2><p>段落取到一半，Stage 6 的 LLM 只能答出一部分。<br>簡體、日文段落目前直接顯示，沒有轉成繁體</p></div>
     <div class="panel neon" style="--c:var(--purple)"><h2>評估還不夠客觀</h2><p>NDCG 的評分者是 AI；Stage 6 由 AI 輔助評分，尚未經第二位組員複核。<br>Aho-Corasick 多關鍵字比對還沒做</p></div>
@@ -572,7 +577,7 @@ document.querySelectorAll("img[data-src]").forEach((img) => {
 });
 
 // NDCG 長條圖（數字來自 evaluation/ndcg-results.md）
-const NDCG = [["假面騎士OOO", .555, .903], ["火野映司", .800, .761], ["安卡", .197, .916], ["核心硬幣", .627, .863], ["鴻上基金會", .398, .759]];
+const NDCG = [["假面騎士OOO", .555, .874], ["火野映司", .800, .810], ["安卡", .197, .916], ["核心硬幣", .627, .784], ["鴻上基金會", .370, .755]];
 const W = 760, X0 = 0, LABEL = 250;
 document.getElementById("bar-rows").innerHTML = NDCG.map(([q, g, o], i) => {
   const y = 64 + i * 92;

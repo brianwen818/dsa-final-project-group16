@@ -61,11 +61,21 @@ public class QueryCounter {
 
     /** 同 {@link #count}，另外回傳涵蓋了幾個詞。 */
     public Match match(String text, KeywordList keywords) {
+        return match(text, "", 0, keywords);
+    }
+
+    /**
+     * 正文加上標題：標題裡的每次出現算 titleWeight 次（標題加權，見 KeywordPageScorer）。
+     * 一個詞只要出現在正文或標題，就算涵蓋到。
+     */
+    public Match match(String text, String title, int titleWeight, KeywordList keywords) {
         Map<String, Integer> counts = counterFor(keywords).count(text);
+        Map<String, Integer> titleCounts = titleWeight > 0 && title != null && !title.isBlank()
+                ? counterFor(keywords).count(title) : Map.of();
         int total = 0;
         int matched = 0;
         for (int i = 0; i < terms.size(); i++) {
-            int c = counts.getOrDefault(termLabel(i), 0);
+            int c = counts.getOrDefault(termLabel(i), 0) + titleWeight * titleCounts.getOrDefault(termLabel(i), 0);
             total += c;
             if (c > 0) {
                 matched++;

@@ -158,7 +158,7 @@ classDiagram
         +score(page, keywords) PageResult
     }
     class KeywordPageScorer {
-        +score(page, keywords) PageResult  Σ 權重 × 次數
+        +score(page, keywords) PageResult  Σ 權重×正文次數÷N ＋ 10×權重×標題次數
     }
     class QueryAwarePageScorer {
         -QueryCounter queryCounter

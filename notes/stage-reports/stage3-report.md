@@ -209,6 +209,8 @@ Failed to crawl: [https://baike.baidu.com/item/%E5%81%87%E9%9D%A2%E9%AA%91%E5%A3
 
 ## 9. NDCG@10 盲評結果（2026-12-13）
 
+> **2026-12-14 更新**：改用新的計分公式（長度正規化＋標題加權）後重新計算，平均為我們 0.828、Google 0.510，5 個查詢全贏。下面是原公式的結果；新結果與做法見 [2026-12-14-scoring-report.md](2026-12-14-scoring-report.md) 第 5 節。
+
 依 Proposal 2.6 節判定是否贏過 Google。**評分者不是組員，是兩個獨立的 AI 評分代理（Claude subagent）**，引用這個結果時請一併說明。
 
 | 查詢 | Google NDCG@10 | 我們 NDCG@10 |

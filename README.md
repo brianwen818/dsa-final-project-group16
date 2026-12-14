@@ -185,7 +185,14 @@
    - `SynonymTable` 用 `HashMap` 把每種寫法對應到關鍵字（多對一）
    - **長的寫法先比對**，比對到的位置用 `boolean[]` 標記，避免「假面騎士OOO」裡的「OOO」被重複計算
    - 忽略大小寫、全形半形；英文寫法要求前後是字界（避免 Birth 比對到 Birthday）
-4. `KeywordPageScorer` 計算 `分數 = Σ(權重 × 次數)`，再依分數排序。
+4. `KeywordPageScorer` 計分，再依分數排序（2026-12-14 起加上長度正規化與標題加權）：
+   ```
+   S(p) = Σ 權重 × [ 正文次數 ÷ N(p) + 10 × 標題次數 ]
+   N(p) = max(1, 0.25 + 0.75 × 正文字數 ÷ 9596)
+   ```
+   - **長度正規化**：比平均（9596 字，data/cache 2,097 頁的平均）長幾倍，正文分數就約略除以幾倍；比平均短的頁面不放大
+   - **標題加權**：標題（`<title>` 或維基條目名）裡的關鍵字，一次算 10 次
+   - 參數怎麼選、新舊對照與敏感度：[2026-12-14-scoring-report.md](notes/stage-reports/2026-12-14-scoring-report.md)
 
 **關鍵字與權重：用維基百科統計，不憑感覺決定**
 
@@ -207,23 +214,27 @@
 
 **測試網址：** `data/stage1-urls.txt`，混合維基（參考）、萌娘百科、巴哈姆特、PTT、Fandom，以及兩個對照組（台版維基「假面騎士W」「安卡拉」）。
 
-**實際結果（2026-10-20）：**
+**實際結果（2026-12-14，新公式；括號是原公式 Σ(權重 × 次數) 的分數與名次）：**
 
 | 名次 | 網頁 | 分數 |
 |---|---|---|
-| 1～3 | 日版維基、台版維基（參考）、Kamen Rider Wiki | 7384.9、2135.3、1654.3 |
-| 4 | 萌娘百科（簡體） | 545.8 |
-| 5 | 巴哈姆特心得文 | 464.5 |
-| 6 | PTT 特攝板心得文 | 141.9 |
-| 7 | 巴哈姆特動畫瘋資料庫 | 103.2 |
-| 8 | 對照組：假面騎士W | 94.2 |
-| 9 | 對照組：安卡拉 | 17.6 |
-| 10 | 巴哈姆特心得文（內容很短） | 13.8 |
+| 1 | 台版維基（參考） | 989.8（2275.4，第 2） |
+| 2 | 日版維基（13 萬字，正文分數 ÷ 10.7） | 818.3（7661.4，第 1） |
+| 3 | Kamen Rider Wiki | 778.7（1669.0，第 3） |
+| 4 | 萌娘百科（簡體） | 595.8（545.8，第 4） |
+| 5 | 巴哈姆特心得文 | 552.5（464.5，第 5） |
+| 6 | PTT 特攝板心得文 | 191.9（141.9，第 6） |
+| 7 | 巴哈姆特動畫瘋資料庫 | 159.2（109.2，第 7） |
+| 8 | 巴哈姆特心得文（內容很短，標題是「假面騎士OOO心得」） | 63.8（13.8，第 10） |
+| 9 | 對照組：假面騎士W（只在正文客串） | 17.5（94.2，第 8） |
+| 10 | 對照組：安卡拉 | 3.9（17.6，第 9） |
+
+日版÷台版從 3.4 倍變成 0.83 倍；只在正文客串的「假面騎士W」被標題寫著 OOO 的短文超過。
 
 **延伸（尚未完成）：**
 
 - **多關鍵字比對**：從 HW3 的 Boyer-Moore 延伸到 **Aho-Corasick**（Trie 加 failure link），掃一次就能數完所有關鍵字與同義詞，並比較兩者效能。
-- **改良公式**：依頁面長度正規化（目前長頁面明顯占便宜）、標題加權。
+- ~~**改良公式**：依頁面長度正規化、標題加權~~（2026-12-14 完成，見上方公式）。
 - **比較**：HW6 是直接數原始 HTML（網址、標籤都會被算到），本專案改成只數正文。前後差異可以寫進報告。
 
 ### 4.2 Stage 2（50%+）：網站排名（多層搜尋）
@@ -274,7 +285,7 @@
 
 > **2026-11-05 更新：查詢限定與查詢詞計分。** 為了讓任何查詢都回傳和 OOO 相關的內容：
 > - `search/QueryScope`：送給維基與 DuckDuckGo 的查詢會加上「假面騎士OOO」（查詢已提到 OOO 時不加）；查詢詞的其他寫法來自 `data/query-synonyms.txt`（例如「貓咪｜貓、猫、ネコ」），每個查詢取前 2 種寫法搜尋。Google 快取仍用原始查詢，因為它是對照組。
-> - `scoring/QueryAwarePageScorer`：單頁分數 `S_q(p) = S(p) × (0.1 + ln(1 + q(p)))`，S 是 OOO 分數，q 是查詢詞次數。沒提到 OOO 的頁面為 0；沒提到查詢詞的 OOO 頁面只保留 10%（不設 0，爬蟲才會展開它的子頁面）。
+> - `scoring/QueryAwarePageScorer`：單頁分數 `S_q(p) = S(p) × (0.1 + ln(1 + q(p)))`，S 是 OOO 分數，q 是查詢詞次數（2026-12-14 起 q 也算標題，標題一次算 10 次）。沒提到 OOO 的頁面為 0；沒提到查詢詞的 OOO 頁面只保留 10%（不設 0，爬蟲才會展開它的子頁面）。
 > - 執行：`./mvnw compile exec:java -Dexec.mainClass=com.group16.ooosearch.cli.Stage3Main -Dexec.args="貓咪"`
 
 **做法：分成「離線」與「線上」兩部分**
@@ -450,7 +461,7 @@ public interface SearchProvider {
 |---|---|---|---|
 | HW2 繼承、泛型、例外處理 | interface、`try-catch` | Stage 3 的 `SearchProvider` 介面與多種實作；網路錯誤統一處理 | 多個來源合併並去除重複 |
 | HW3 WordCounter、Boyer-Moore | 字串搜尋 | Stage 1 計算關鍵字次數 | Aho-Corasick 多關鍵字比對，並比較效能 |
-| HW4 KeywordList、Maven、Spring Boot | 有序串列、`Σ(count × weight)`、MVC | Stage 1 計分；Stage 5 網站 | 標題加權、長度正規化 |
+| HW4 KeywordList、Maven、Spring Boot | 有序串列、`Σ(count × weight)`、MVC | Stage 1 計分；Stage 5 網站 | 標題加權、長度正規化（2026-12-14 完成） |
 | HW5 Stack 檢查 HTML 標籤 | Stack | Stage 1、2 抽取正文 | 用 Stack 跳過 `<script>`、`<style>`、`<nav>` |
 | HW6 WebTree、後序走訪 | 樹、後序走訪 | Stage 2 核心 | BFS 自動建樹、`HashSet` 記錄已造訪網址、深度衰減 |
 | 後續課程（Heap、Hash、Graph） | — | Stage 3 用 `PriorityQueue` 取 Top-K；Stage 4 用 `HashMap` 算詞頻 | 共現關係建成 Graph |
@@ -732,10 +743,11 @@ notes/homeworks/
 
 ```
 ===== 排名 =====
-名次	分數	說明	網址
-1	7384.9	日版維基（參考）	https://ja.wikipedia.org/wiki/...
+名次	分數	原公式（名次）	正文字數	N(p)	標題分	說明
+1	989.8	2275.4（2）	27780	2.42	5.0	台版維基（參考）
+2	818.3	7661.4（1）	133262	10.67	10.0	日版維基（參考）
 ...
-4	545.8	萌娘百科（簡體）	https://zh.moegirl.org.cn/...
+4	595.8	545.8（4）	6987	1.00	5.0	萌娘百科（簡體）
 ...
 
 ===== 各網頁關鍵字次數（只列出現過的） =====
@@ -812,6 +824,7 @@ notes/homeworks/
 - [x] 正式版 `SearchEngine`：`RealSearchEngine`，把 Stage 1–4 與段落摘要串起來（2026-11-05）
 - [x] 段落摘要與圖片：結果頁說明「為什麼相關」（2026-11-05）
 - [x] Stage 5：網站上線（網站 PR #3；2026-12-13 透過 Cloudflare Tunnel 公開於 https://ooo-search.com）
+- [x] 計分改良：長度正規化＋標題加權（2026-12-14，[報告](notes/stage-reports/2026-12-14-scoring-report.md)）
 - [ ] Stage 6：與 LLM 比較
 - [x] PPT 完稿（2026-12-14 重做：16 頁 HTML 簡報＋3 頁附錄，見 [docs/presentation/](docs/presentation/)）
 - [ ] 最終 Demo（12/17）
@@ -832,14 +845,16 @@ notes/homeworks/
 | 背景音樂、搜尋動畫影片、進度側欄、logo 與組合圖卡（素材不進 git） | 温亮達 | — | 已完成（12/10） | [2026-12-10-media-report](notes/stage-reports/2026-12-10-media-report.md) |
 | 關閉 PR #6（星星相關度搬到 main）、NDCG@10 盲評、網站上線 https://ooo-search.com、素材打包到雲端硬碟 | 温亮達 | — | 已完成（12/13） | [2026-12-13-report](notes/stage-reports/2026-12-13-report.md) |
 | 期末簡報重做（取代 PR #7 的版本）；Class Diagram；各資料夾 TODO 打勾 | 温亮達 | — | 已完成（12/14） | [docs/diagrams/class-diagram.md](docs/diagrams/class-diagram.md) |
+| 搜尋中可以取消（按鈕、Esc，伺服器端也會停）；修正超級塔托巴、蛇龜鱷圖卡搜尋失敗 | 温亮達 | — | 已完成（12/14） | — |
+| 計分改良：長度正規化＋標題加權；Stage 1–4 結果、NDCG@10、簡報重新產生 | 温亮達 | — | 已完成（12/14） | [2026-12-14-scoring-report](notes/stage-reports/2026-12-14-scoring-report.md) |
 
-全部 377 個測試通過（`./mvnw test`），其中 211 個是「隨便輸入」測試（`RobustQueryTest`）。
+全部 414 個測試通過（`./mvnw test`，2026-12-14），其中 230 個是「隨便輸入」測試（`RobustQueryTest`）。
 
 **待處理：**
 
 - **部署**：已改用本機加 Cloudflare Tunnel（2026-12-13，https://ooo-search.com，步驟見第 7 節）。Demo 前要預熱快取並在教室網路試一次。
 - **Stage 6**：補 Gemini、DeepSeek 各 30 筆回答並評分，第二位組員複核 ChatGPT 評分；Q01、Q03 現在已有段落（12/10 修正），Prompt 需要重新產生。
-- **NDCG@10 盲評**：已由兩個 AI 評分代理完成（2026-12-13，見 [stage3 報告第 9 節](notes/stage-reports/stage3-report.md)）。組員可複核：改 `evaluation/ndcg-rating-sheet.csv` 的分數後重新執行 `score`。
+- **NDCG@10 盲評**：已由兩個 AI 評分代理完成（2026-12-13，見 [stage3 報告第 9 節](notes/stage-reports/stage3-report.md)）；2026-12-14 改用新計分公式後重新計算：我們 0.828、Google 0.510，5 個查詢全贏（[計分改良報告](notes/stage-reports/2026-12-14-scoring-report.md)）。組員可複核：改 `evaluation/ndcg-rating-sheet.csv` 的分數後重新執行 `score`。
 - **PPT 與上台報告**：簡報已重做（[docs/presentation/](docs/presentation/)，Stage 6 只放 ChatGPT、Gemini）；上台報告尚未指定負責人。
 - **段落圖片的限制**：標籤為「核心硬幣」的段落都拿到同一張代表圖；標籤必須有英文寫法才查得到 Fandom 圖。
-- **計分改良**（Proposal 2.6 最後一段：對數詞頻 × 涵蓋度、標題加權）：會改變所有排名，尚未決定是否採用。
+- **計分改良**：長度正規化＋標題加權已完成（2026-12-14）；Proposal 2.6 的對數詞頻 × 涵蓋度沒有採用（長度正規化已處理長頁面占便宜的問題）。

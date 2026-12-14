@@ -31,6 +31,47 @@ class KeywordPageScorerTest {
         assertEquals(5 * 1 + 4 * 2, result.getScore());
     }
 
+    /** 正文是平均長度 4 倍的頁面：N = 0.25 + 0.75 × 4 = 3.25。 */
+    @Test
+    void longPagesAreNormalizedByLength() {
+        String filler = "填".repeat(4 * KeywordPageScorer.AVG_TEXT_LENGTH - "假面騎士OOO 安卡".length());
+        PageResult result = scorer.score(new WebPage("https://example.com", "", "<p>假面騎士OOO 安卡" + filler + "</p>"),
+                keywords);
+
+        assertEquals(4 * KeywordPageScorer.AVG_TEXT_LENGTH, result.getTextLength());
+        assertEquals(3.25, result.getLengthNorm(), 1e-9);
+        assertEquals((5 + 4) / 3.25, result.getScore(), 1e-9);
+        // 原公式（b = 0、β = 0）不受長度影響
+        assertEquals(5 + 4, new KeywordPageScorer(0, 0).score(
+                new WebPage("https://example.com", "", "<p>假面騎士OOO 安卡" + filler + "</p>"), keywords).getScore());
+    }
+
+    @Test
+    void shortPagesAreNotBoosted() {
+        PageResult result = scorer.score(new WebPage("https://example.com", "", "<p>OOO</p>"), keywords);
+
+        assertEquals(1.0, result.getLengthNorm());
+        assertEquals(5.0, result.getScore());
+    }
+
+    @Test
+    void keywordsInTheTitleCountTitleWeightTimes() {
+        PageResult result = scorer.score(new WebPage("https://example.com", "假面騎士OOO - 維基百科", "<p>安卡</p>"),
+                keywords);
+
+        assertEquals(5.0, result.getTitleScore());
+        assertEquals(4 + KeywordPageScorer.TITLE_WEIGHT * 5.0, result.getScore());
+        assertEquals(0, result.getCount("假面騎士OOO")); // 次數表只列正文
+    }
+
+    @Test
+    void exclusionWordsInTheTitleStillDoNotCount() {
+        PageResult result = scorer.score(new WebPage("https://example.com", "安卡拉 - 維基百科", "<p>土耳其首都</p>"),
+                keywords);
+
+        assertEquals(0.0, result.getScore());
+    }
+
     @Test
     void exclusionWordsAreNotListedAndAddNothing() {
         PageResult result = scorer.score(new WebPage("https://example.com", "", "<p>安卡拉</p>"), keywords);

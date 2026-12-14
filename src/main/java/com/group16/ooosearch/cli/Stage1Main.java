@@ -22,6 +22,9 @@ import com.group16.ooosearch.scoring.PageScorer;
  * 用法：Stage1Main [網址檔] [關鍵字檔]
  * 預設為 data/stage1-urls.txt 與 data/keywords.txt；結果另存到 data/results/stage1-results.csv。
  * 抓取失敗的網址會印出原因並略過，不會中斷整個程式。
+ *
+ * 分數用 {@link KeywordPageScorer} 的公式（長度正規化＋標題加權，2026-12-14）；另外印出原公式
+ * Σ(權重 × 次數) 的分數與名次，對照兩者的差別。
  */
 public class Stage1Main {
     private static final Path DEFAULT_URLS_FILE = Path.of("data", "stage1-urls.txt");
@@ -42,10 +45,14 @@ public class Stage1Main {
     private static class Ranked {
         final Target target;
         final PageResult result;
+        /** 原公式 Σ(權重 × 次數) 的分數（b = 0、β = 0）。 */
+        final double oldScore;
+        int oldRank;
 
-        Ranked(Target target, PageResult result) {
+        Ranked(Target target, PageResult result, double oldScore) {
             this.target = target;
             this.result = result;
+            this.oldScore = oldScore;
         }
     }
 
@@ -58,17 +65,25 @@ public class Stage1Main {
         System.out.println("關鍵字 " + keywords.size() + " 個（" + keywordsFile + "），網址 " + targets.size() + " 個（" + urlsFile + "）");
 
         PageFetcher fetcher = new PageFetcher(new PageCache());
-        PageScorer scorer = new KeywordPageScorer();
+        KeywordPageScorer scorer = new KeywordPageScorer();
+        PageScorer oldScorer = new KeywordPageScorer(0, 0);
+        System.out.println("公式：S(p) = Σ 權重 × [正文次數 ÷ N(p) + " + scorer.getTitleWeight() + " × 標題次數]，"
+                + "N(p) = max(1, " + (1 - scorer.getLengthB()) + " + " + scorer.getLengthB() + " × 正文字數 ÷ "
+                + KeywordPageScorer.AVG_TEXT_LENGTH + ")");
         List<Ranked> ranked = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         for (Target target : targets) {
             System.out.println("抓取：" + target.label);
             try {
                 WebPage page = fetcher.fetch(target.url);
-                ranked.add(new Ranked(target, scorer.score(page, keywords)));
+                ranked.add(new Ranked(target, scorer.score(page, keywords), oldScorer.score(page, keywords).getScore()));
             } catch (IOException | IllegalArgumentException e) {
                 failures.add(target.label + "：" + e.getMessage() + "（" + target.url + "）");
             }
+        }
+        ranked.sort((a, b) -> Double.compare(b.oldScore, a.oldScore));
+        for (int i = 0; i < ranked.size(); i++) {
+            ranked.get(i).oldRank = i + 1;
         }
         ranked.sort((a, b) -> Double.compare(b.result.getScore(), a.result.getScore()));
 
@@ -94,11 +109,14 @@ public class Stage1Main {
     private static void printRanking(List<Ranked> ranked) {
         System.out.println();
         System.out.println("===== 排名 =====");
-        System.out.println("名次\t分數\t說明\t網址");
+        System.out.println("名次\t分數\t原公式（名次）\t正文字數\tN(p)\t標題分\t說明");
         for (int i = 0; i < ranked.size(); i++) {
             Ranked r = ranked.get(i);
-            System.out.println((i + 1) + "\t" + String.format("%.1f", r.result.getScore()) + "\t"
-                    + r.target.label + "\t" + r.target.url);
+            PageResult p = r.result;
+            System.out.println((i + 1) + "\t" + String.format("%.1f", p.getScore()) + "\t"
+                    + String.format("%.1f（%d）", r.oldScore, r.oldRank) + "\t" + p.getTextLength() + "\t"
+                    + String.format("%.2f", p.getLengthNorm()) + "\t" + String.format("%.1f", p.getTitleScore())
+                    + "\t" + r.target.label);
         }
     }
 
@@ -129,7 +147,7 @@ public class Stage1Main {
     }
 
     private static void writeCsv(List<Ranked> ranked) throws IOException {
-        StringBuilder sb = new StringBuilder("﻿名次,說明,網址,分數"); // BOM，讓 Excel 正確顯示中文
+        StringBuilder sb = new StringBuilder("\uFEFF名次,說明,網址,分數,原公式分數,原公式名次,正文字數,長度除數N,標題分數"); // BOM，讓 Excel 正確顯示中文
         List<String> names = ranked.isEmpty() ? List.of()
                 : new ArrayList<>(ranked.get(0).result.getKeywordCounts().keySet());
         for (String name : names) {
@@ -139,7 +157,11 @@ public class Stage1Main {
         for (int i = 0; i < ranked.size(); i++) {
             Ranked r = ranked.get(i);
             sb.append(i + 1).append(',').append(csv(r.target.label)).append(',').append(csv(r.target.url))
-                    .append(',').append(String.format("%.1f", r.result.getScore()));
+                    .append(',').append(String.format("%.1f", r.result.getScore()))
+                    .append(',').append(String.format("%.1f", r.oldScore)).append(',').append(r.oldRank)
+                    .append(',').append(r.result.getTextLength())
+                    .append(',').append(String.format("%.2f", r.result.getLengthNorm()))
+                    .append(',').append(String.format("%.1f", r.result.getTitleScore()));
             for (String name : names) {
                 sb.append(',').append(r.result.getCount(name));
             }
