@@ -689,7 +689,7 @@ notes/homeworks/
 
 - 執行其他 Stage 的 Demo 時，把 `Stage1Main` 換成 `Stage2Main` 等即可。
 - `exec:java` 不會自動編譯，所以前面要加 `compile`。
-- 網站按 `Ctrl+C` 停止。第一次搜尋新詞約需 1～3 分鐘，網頁會顯示排隊位置與進度；超過 150 秒（`application.properties` 的 `ooo.search.time-budget-seconds`）就先顯示已抓到的結果並標示「結果可能不完整」。同一時間只跑一個搜尋，其他人排隊（最多 8 個），同一個查詢只會跑一次。
+- 網站按 `Ctrl+C` 停止。第一次搜尋新詞約需 20 秒～1 分鐘，網頁會顯示排隊位置與進度。使用者可選的時間上限是 30 秒或 1 分鐘（伺服器最多接受 60 秒，預設值在 `application.properties` 的 `ooo.search.time-budget-seconds`），超過就先顯示已抓到的結果並標示「結果可能不完整」。同一時間只跑一個搜尋，其他人排隊（最多 8 個），同一個查詢只會跑一次；所以 2026-12-14 起把上限從 5 分鐘降到 1 分鐘，不讓單一查詢佔住太久。
 - **中文變成亂碼**：在 cmd 先執行 `chcp 65001` 切換成 UTF-8。
 
 ### 網站素材：音樂、影片、logo（不進 git）
@@ -845,8 +845,9 @@ notes/homeworks/
 | 背景音樂、搜尋動畫影片、進度側欄、logo 與組合圖卡（素材不進 git） | 温亮達 | — | 已完成（12/10） | [2026-12-10-media-report](notes/stage-reports/2026-12-10-media-report.md) |
 | 關閉 PR #6（星星相關度搬到 main）、NDCG@10 盲評、網站上線 https://ooo-search.com、素材打包到雲端硬碟 | 温亮達 | — | 已完成（12/13） | [2026-12-13-report](notes/stage-reports/2026-12-13-report.md) |
 | 期末簡報重做（取代 PR #7 的版本）；Class Diagram；各資料夾 TODO 打勾 | 温亮達 | — | 已完成（12/14） | [docs/diagrams/class-diagram.md](docs/diagrams/class-diagram.md) |
-| 搜尋中可以取消（按鈕、Esc，伺服器端也會停）；修正超級塔托巴、蛇龜鱷圖卡搜尋失敗 | 温亮達 | — | 已完成（12/14） | — |
+| 搜尋中可以取消（按鈕、Esc，伺服器端也會停）；修正超級塔托巴、蛇龜鱷圖卡搜尋失敗 | 温亮達 | — | 已完成（12/14） | [2026-12-14-web-report](notes/stage-reports/2026-12-14-web-report.md) |
 | 計分改良：長度正規化＋標題加權；Stage 1–4 結果、NDCG@10、簡報重新產生 | 温亮達 | — | 已完成（12/14） | [2026-12-14-scoring-report](notes/stage-reports/2026-12-14-scoring-report.md) |
+| Demo 多人使用：時間上限最多 1 分鐘（伺服器也限制）、聯想詞重搜只重搜 1 個詞；必殺技影片洗牌輪播（三支都播過才重洗）；CSS／JS 加版本號避免手機用舊檔；右上角中英文切換（只翻介面，伺服器的進度與說明維持中文，`static/i18n.js`） | 温亮達 | — | 已完成（12/14） | [2026-12-14-web-report](notes/stage-reports/2026-12-14-web-report.md) |
 
 全部 414 個測試通過（`./mvnw test`，2026-12-14），其中 230 個是「隨便輸入」測試（`RobustQueryTest`）。
 

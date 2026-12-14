@@ -47,9 +47,13 @@ public class SearchService {
     private static final int PROGRESS_LINES = 6;
     /** 網頁最上方「最相關的回答」顯示幾段。 */
     private static final int BEST_ANSWERS = 3;
-    /** 使用者可以選的搜尋時間上限範圍（秒）。 */
+    /**
+     * 使用者可以選的搜尋時間上限範圍（秒）。最多 60 秒（2026-12-14，原本 300）：只有一個工作執行緒，
+     * 一個人選 5 分鐘，排在後面的人就要多等 5 分鐘；Demo 時多人同時使用，不讓單一查詢佔太久。
+     * 伺服器這裡也要限制，不能只靠網頁選單（網址的 budget 參數可以自己改）。
+     */
     public static final int MIN_BUDGET_SECONDS = 15;
-    public static final int MAX_BUDGET_SECONDS = 300;
+    public static final int MAX_BUDGET_SECONDS = 60;
     private static final Logger log = LoggerFactory.getLogger(SearchService.class);
 
     /** 搜尋結果或「還在處理」的其中一個。 */

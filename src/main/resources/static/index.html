@@ -5,14 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070b1f" />
   <title>OOO 資料搜尋器 — 假面騎士OOO 搜尋引擎</title>
-  <link rel="stylesheet" href="/style.css" />
-  <link rel="stylesheet" href="/decor.css" />
-  <link rel="stylesheet" href="/finisher.css" />
-  <link rel="stylesheet" href="/theme-city.css" />
-  <link rel="stylesheet" href="/reveal.css" />
+  <!-- ?v=：CSS、JS 改了就把日期換掉（例如 20261214b → 20261215）。Cloudflare 讓瀏覽器把 CSS、JS 存 4 小時，
+       網址不變的話手機會繼續用舊檔，新功能（例如取消搜尋）就不會出現 -->
+  <link rel="stylesheet" href="/style.css?v=20261214h" />
+  <link rel="stylesheet" href="/decor.css?v=20261214h" />
+  <link rel="stylesheet" href="/finisher.css?v=20261214h" />
+  <link rel="stylesheet" href="/theme-city.css?v=20261214h" />
+  <link rel="stylesheet" href="/reveal.css?v=20261214h" />
 </head>
 <body class="theme-city">
-  <a class="skip-link" href="#results-section">跳到搜尋結果</a>
+  <a class="skip-link" href="#results-section" data-i18n="skip">跳到搜尋結果</a>
   <div class="tatoba-bar" aria-hidden="true">
     <span class="medal-red"></span>
     <span class="medal-yellow"></span>
@@ -92,14 +94,14 @@
         </svg>
         <div>
           <!-- 標題 logo（resources/logo/，不進 git）；檔案不在時移除圖片，改顯示原本的「OOO」文字 -->
-          <h1 class="brand-title"><img class="brand-logo" src="/logo/Kamen_rider_OOO.png" alt="假面騎士OOO"
-              width="330" height="91" onerror="this.remove()" /><span class="title-ooo">OOO</span><span class="title-zh">資料搜尋器</span></h1>
-          <p class="brand-subtitle">輸入任何詞或問題，找出和《假面騎士OOO》最相關的段落，並說明為什麼相關</p>
+          <h1 class="brand-title"><img class="brand-logo" src="/logo/Kamen_rider_OOO.png" alt="假面騎士OOO" data-i18n-alt="brand.logoAlt"
+              width="330" height="91" onerror="this.remove()" /><span class="title-ooo">OOO</span><span class="title-zh" data-i18n="brand.title">資料搜尋器</span></h1>
+          <p class="brand-subtitle" data-i18n="brand.subtitle">輸入任何詞或問題，找出和《假面騎士OOO》最相關的段落，並說明為什麼相關</p>
         </div>
       </div>
 
-      <form id="search-form" class="search-box" role="search" aria-label="搜尋假面騎士OOO 資料">
-        <label for="query-input" class="search-label">關鍵字或問題（中文、英文）</label>
+      <form id="search-form" class="search-box" role="search" aria-label="搜尋假面騎士OOO 資料" data-i18n-aria-label="search.formLabel">
+        <label for="query-input" class="search-label" data-i18n="search.label">關鍵字或問題（中文、英文）</label>
         <div class="search-row">
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" />
@@ -108,35 +110,36 @@
           <input
             id="query-input"
             type="search"
-            list="keyword-options"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="suggest-list"
             placeholder="例如：貓咪、安卡 結局、安卡最後怎麼了？"
+            data-i18n-placeholder="search.placeholder"
             autocomplete="off"
             enterkeyhint="search"
             maxlength="100"
             aria-describedby="search-help"
             required
           />
-          <button id="search-btn" type="submit"><span class="btn-en" aria-hidden="true">SCAN</span>搜尋</button>
+          <button id="search-btn" type="submit"><span class="btn-en" aria-hidden="true">SCAN</span><span data-i18n="search.button">搜尋</span></button>
           <!-- 搜尋中才出現（app.js）：反悔時停止這次搜尋，也可以按 Esc -->
-          <button id="cancel-btn" type="button" class="cancel-btn hidden" aria-keyshortcuts="Escape"><span class="btn-en" aria-hidden="true">STOP</span>取消</button>
+          <button id="cancel-btn" type="button" class="cancel-btn hidden" aria-keyshortcuts="Escape"><span class="btn-en" aria-hidden="true">STOP</span><span data-i18n="search.cancel">取消</span></button>
         </div>
-        <datalist id="keyword-options"></datalist>
         <div class="budget-row">
-          <label for="budget-select">搜尋時間上限</label>
+          <label for="budget-select" data-i18n="budget.label">搜尋時間上限</label>
           <select id="budget-select" aria-describedby="budget-help">
-            <option value="30">30 秒</option>
-            <option value="60" selected>1 分鐘</option>
-            <option value="120">2 分鐘</option>
-            <option value="180">3 分鐘</option>
-            <option value="300">5 分鐘</option>
+            <!-- 最多 1 分鐘（2026-12-14）：多人同時使用時查詢要排隊，不讓單一查詢佔太久；伺服器也限制在 60 秒 -->
+            <option value="30" data-i18n="budget.30">30 秒</option>
+            <option value="60" selected data-i18n="budget.60">1 分鐘</option>
           </select>
-          <span id="budget-help" class="budget-help"><strong class="budget-warn">⚠ 搜尋觸及上限時，結果可能不完整</strong>（時間到就先顯示已經找到的網站；上限越長，新詞的結果越完整）</span>
+          <span id="budget-help" class="budget-help" data-i18n-html="budget.help"><strong class="budget-warn">⚠ 搜尋觸及上限時，結果可能不完整</strong>（時間到就先顯示已經找到的網站；抓到的網頁會保留，同一個詞再搜一次通常就完整了）</span>
         </div>
-        <p id="search-help" class="search-help">支援多個詞、問句與錯字建議；搜尋過的詞會馬上出現結果。</p>
+        <p id="search-help" class="search-help" data-i18n="search.help">支援多個詞、問句與錯字建議；搜尋過的詞會馬上出現結果。</p>
       </form>
 
-      <div class="quick-queries" aria-label="試試看">
-        <span class="quick-label">試試看</span>
+      <div class="quick-queries" aria-label="試試看" data-i18n-aria-label="quick.label">
+        <span class="quick-label" data-i18n="quick.label">試試看</span>
         <button type="button" class="chip" data-q="貓咪">貓咪</button>
         <button type="button" class="chip" data-q="核心硬幣">核心硬幣</button>
         <button type="button" class="chip" data-q="安卡最後怎麼了？">安卡最後怎麼了？</button>
@@ -149,20 +152,20 @@
 
   <main class="container main-content">
     <section id="status-bar" class="status-bar hidden" role="status" aria-live="polite"></section>
-    <section id="notes-section" class="notes-box hidden" aria-live="polite" aria-label="查詢說明"></section>
+    <section id="notes-section" class="notes-box hidden" aria-live="polite" aria-label="查詢說明" data-i18n-aria-label="notes.label"></section>
     <section id="expanded-section" class="expanded-box hidden" aria-labelledby="expanded-title">
-      <h2 id="expanded-title">系統自動擴充的關鍵字</h2>
+      <h2 id="expanded-title" data-i18n="expanded.title">系統自動擴充的關鍵字</h2>
       <div id="expanded-list" class="expanded-list"></div>
     </section>
-    <section id="results-section" class="results-list" aria-label="搜尋結果" tabindex="-1"></section>
+    <section id="results-section" class="results-list" aria-label="搜尋結果" data-i18n-aria-label="results.label" tabindex="-1"></section>
 
     <!-- 組合與騎士圖卡（decor.css）：圖片在 resources/logo/，不進 git；沒有圖片時只顯示代表色與名稱。
          圖片檔名和 henshin/henshin-by-form/ 的變身影片相同（例如 01-Tatoba.jpeg ↔ 01-Tatoba.mp4）。
          點一下就搜尋 data-q，第一支變身影片播 data-henshin 指定的型態（影片檔名去掉編號） -->
     <section class="combo-gallery" aria-labelledby="combo-title">
       <div class="combo-head">
-        <h2 id="combo-title">OOO 的組合與騎士</h2>
-        <p>點一張卡片，直接搜尋那個組合或騎士</p>
+        <h2 id="combo-title" data-i18n="combo.title">OOO 的組合與騎士</h2>
+        <p data-i18n="combo.hint">點一張卡片，直接搜尋那個組合或騎士</p>
       </div>
       <div class="combo-grid">
         <button type="button" class="combo-card c-tatoba" data-q="塔托巴組合" data-henshin="Tatoba" aria-label="搜尋塔托巴組合" style="--pos: 57% 6%; --zoom: 1.15">
@@ -226,14 +229,13 @@
   </main>
 
   <footer class="footer">
-    <div class="container">
-      Data Structure Final Project Group 16 — 假面騎士OOO 搜尋引擎
-    </div>
+    <div class="container" data-i18n="footer">Data Structure Final Project Group 16 — 假面騎士OOO 搜尋引擎</div>
   </footer>
-  <script src="/bgm.js"></script>
-  <script src="/cutscene.js"></script>
-  <script src="/finisher.js"></script>
-  <script src="/reveal.js"></script>
-  <script src="/app.js"></script>
+  <script src="/i18n.js?v=20261214h"></script>
+  <script src="/bgm.js?v=20261214h"></script>
+  <script src="/cutscene.js?v=20261214h"></script>
+  <script src="/finisher.js?v=20261214h"></script>
+  <script src="/reveal.js?v=20261214h"></script>
+  <script src="/app.js?v=20261214h"></script>
 </body>
 </html>

@@ -250,6 +250,32 @@ body.theme-city {
 .theme-city .search-row input::placeholder { color: #8f9ac2; }
 .theme-city .search-row input:focus { border-color: #ffd23f; box-shadow: 0 0 0 4px rgba(255, 210, 63, 0.22), 0 0 20px rgba(255, 210, 63, 0.3); }
 .theme-city .search-icon { color: #22e5ff; }
+/* 輸入建議（app.js）：深藍霓虹面板，和搜尋框同一套顏色 */
+.theme-city .suggest-list {
+  background: rgba(7, 11, 31, 0.97);
+  border: 1px solid rgba(34, 229, 255, 0.5);
+  box-shadow: 0 0 18px rgba(34, 229, 255, 0.18), 0 18px 40px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+}
+.theme-city .suggest-item { position: relative; color: #d9def5; }
+.theme-city .suggest-item::before { /* 左側的小硬幣 */
+  content: "";
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22e5ff;
+  opacity: 0.45;
+  transform: translateY(-50%);
+}
+.theme-city .suggest-item mark { color: #ffd23f; }
+.theme-city .suggest-item[aria-selected="true"] {
+  background: linear-gradient(90deg, rgba(255, 42, 61, 0.28), rgba(255, 210, 63, 0.1) 70%, transparent);
+  color: #ffffff;
+}
+.theme-city .suggest-item[aria-selected="true"]::before { background: #ffd23f; opacity: 1; box-shadow: 0 0 8px #ffd23f; }
 .theme-city .search-row button {
   position: relative;
   overflow: hidden;

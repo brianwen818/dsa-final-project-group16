@@ -459,10 +459,13 @@ public class RealSearchEngine implements SearchEngine {
     static final int RELATED_GROUPS = 3;
     /** 每組聯想詞最多幾段。 */
     static final int RELATED_PASSAGES = 3;
-    /** 已爬到的網頁沒有聯想詞時，最多拿幾個聯想詞重新搜尋（每次約 30～80 秒）。 */
-    static final int NESTED_SEARCHES = 2;
-    /** 整次搜尋超過這個時間就不再重搜聯想詞（實測重搜兩次會讓便利商店、桌子花到 120～140 秒）。 */
-    static final long NESTED_DEADLINE_MILLIS = 90_000;
+    /**
+     * 已爬到的網頁沒有聯想詞時，最多拿幾個聯想詞重新搜尋（每次約 30～80 秒）。
+     * 2026-12-14 由 2 改為 1：重搜不受使用者選的時間上限限制，多人同時使用時一個查詢會佔住工作執行緒太久。
+     */
+    static final int NESTED_SEARCHES = 1;
+    /** 整次搜尋超過這個時間就不再重搜聯想詞（2026-12-14 由 90 秒改為 60 秒，理由同上）。 */
+    static final long NESTED_DEADLINE_MILLIS = 60_000;
     /** 這次（最外層）搜尋開始的時間。 */
     private long searchStart = 0;
 

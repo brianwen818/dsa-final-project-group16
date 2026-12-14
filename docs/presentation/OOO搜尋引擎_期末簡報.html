@@ -354,7 +354,7 @@ tr.win td{color:#fff}
         <li><b>Queue</b>：單一工作執行緒，最多 8 人排隊；滿了回 <code>503</code></li>
         <li>搜尋中回 <code>202</code>＋進度，前端每幾秒再問一次</li>
         <li>相同查詢合併；<b>LRU 快取</b>（<code>LinkedHashMap</code>，100 筆）</li>
-        <li>時間上限 15～300 秒，到了先給已找到的網站</li>
+        <li>時間上限 15～60 秒，到了先給已找到的網站</li>
         <li>結果卡片：1～5 顆星、段落、可展開的網站樹</li>
       </ul>
     </div>

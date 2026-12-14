@@ -40,9 +40,9 @@ const Bgm = (() => {
 
   function render() {
     const on = !turnedOff();
-    btn.textContent = on ? "♪ 音樂：開" : "♪ 音樂：關";
+    btn.textContent = on ? I18n.t("bgm.on") : I18n.t("bgm.off");
     btn.setAttribute("aria-pressed", String(on));
-    btn.setAttribute("aria-label", on ? "關掉背景音樂" : "打開背景音樂");
+    btn.setAttribute("aria-label", on ? I18n.t("bgm.turnOff") : I18n.t("bgm.turnOn"));
   }
 
   function playIfWanted() {
@@ -70,13 +70,14 @@ const Bgm = (() => {
     gate.className = "bgm-gate";
     gate.setAttribute("role", "dialog");
     gate.setAttribute("aria-modal", "true");
-    gate.setAttribute("aria-label", "進入網站");
+    gate.setAttribute("aria-label", I18n.t("gate.label"));
+    gate.dataset.i18nAriaLabel = "gate.label"; // 入口畫面上也能切換中英文（i18n.js）
     gate.innerHTML = `
       <div class="bgm-gate-card">
-        <p class="bgm-gate-title">OOO 資料搜尋器</p>
-        <p class="bgm-gate-text">瀏覽器要先點一下才能播放音樂</p>
-        <button type="button" class="bgm-gate-enter">▶ 進入網站（開啟音樂）</button>
-        <button type="button" class="bgm-gate-quiet">不開音樂進入</button>
+        <p class="bgm-gate-title" data-i18n="gate.title">${I18n.t("gate.title")}</p>
+        <p class="bgm-gate-text" data-i18n="gate.text">${I18n.t("gate.text")}</p>
+        <button type="button" class="bgm-gate-enter" data-i18n="gate.enter">${I18n.t("gate.enter")}</button>
+        <button type="button" class="bgm-gate-quiet" data-i18n="gate.quiet">${I18n.t("gate.quiet")}</button>
       </div>`;
     gate.querySelector(".bgm-gate-enter").addEventListener("click", () => {
       stopWaiting();
@@ -93,6 +94,8 @@ const Bgm = (() => {
 
   function onFirstAction(e) {
     if (btn.contains(e.target) || (gate && gate.contains(e.target))) return; // 按鈕與入口畫面自己處理
+    // 中英文切換鍵（i18n.js）：只換語言，不算「進入網站」，入口畫面留著讓使用者選要不要開音樂
+    if (e.target instanceof Element && e.target.closest(".lang-toggle")) return;
     stopWaiting();
     playIfWanted();
   }
@@ -112,7 +115,7 @@ const Bgm = (() => {
 
   document.body.appendChild(btn);
   render();
-
+  I18n.onChange(render); // 中英文切換（i18n.js）
   if (!turnedOff()) {
     audio.play().catch((err) => {
       if (!audio.paused) return;

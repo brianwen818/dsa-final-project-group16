@@ -18,6 +18,7 @@
   position: relative;
   width: min(720px, 92vw);
   height: min(380px, 52vh);
+  pointer-events: none; /* 純裝飾：不能擋到說明卡的按鈕（2026-12-14：矮視窗時騎士的 SVG 會蓋住「換個關鍵字」） */
 }
 .rider-wrap {
   position: absolute;
@@ -292,6 +293,8 @@
 
 /* ---------- 說明卡 ---------- */
 .finisher-card {
+  position: relative;
+  z-index: 5; /* 在動畫舞台（騎士、光環、光束）之上，按鈕一定按得到 */
   width: min(520px, 92vw);
   margin-top: 12px;
   padding: 20px 24px;

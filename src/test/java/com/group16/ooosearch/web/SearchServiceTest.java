@@ -56,6 +56,9 @@ class SearchServiceTest {
         assertEquals(SearchService.MIN_BUDGET_SECONDS, SearchService.clampBudget(1));
         assertEquals(60, SearchService.clampBudget(60));
         assertEquals(SearchService.MAX_BUDGET_SECONDS, SearchService.clampBudget(100_000));
+        // 2026-12-14：最多 60 秒，改網址的 budget=300 也會被限制（多人同時使用時不讓單一查詢佔太久）
+        assertEquals(60, SearchService.MAX_BUDGET_SECONDS);
+        assertEquals(60, SearchService.clampBudget(300));
         // 帶 budget 的搜尋照常回傳結果
         SearchService service = new SearchService(new FakeSearchEngine());
         assertTrue(service.searchOrWait("貓咪", java.time.Duration.ofSeconds(5), 30).isDone());

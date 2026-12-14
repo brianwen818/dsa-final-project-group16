@@ -5,90 +5,55 @@
  * 使用者設定「減少動態效果」時不播放動作，只顯示角色與說明卡。
  */
 const Finisher = (() => {
+  // 各必殺技的動作與顏色；名稱、喊聲、說明在 i18n.js 的 move.<類型>.name／shout／explain（中英文）
   const MOVES = {
-    UNSUPPORTED_LANGUAGE: {
-      name: "雙語封印飛踢",
+    UNSUPPORTED_LANGUAGE: {
       fx: "kick",
-      core: "#7c3aed",
-      shout: "只認得中文和英文！",
-      explain: "偵測到中英文以外的語言。這個搜尋引擎目前只支援中文與英文（OOO 角色的日文名，例如「アンク」除外）。",
+      core: "#7c3aed",
     },
-    NO_LETTERS: {
-      name: "雜訊粉碎斬",
+    NO_LETTERS: {
       fx: "slash",
-      core: "#0ea5e9",
-      shout: "全是符號，看招！",
-      explain: "查詢裡只有符號、表情符號或數字，沒有可以搜尋的文字。",
+      core: "#0ea5e9",
     },
-    NO_RESULTS: {
-      name: "空白硬幣重拳",
+    NO_RESULTS: {
       fx: "punch",
-      core: "#dc2626",
-      shout: "找遍了也沒有！",
-      explain: "找不到同時和這個查詢與《假面騎士OOO》相關的段落。試試角色名、道具名，或換個說法。",
+      core: "#dc2626",
     },
-    TYPO: {
-      name: "錯字矯正光束",
+    TYPO: {
       fx: "beam",
-      core: "#16a34a",
-      shout: "錯字，修正！",
-      explain: "找不到相關段落，可能是打錯字或用了不同譯名。試試下面的建議：",
+      core: "#16a34a",
     },
-    TOO_LONG: {
-      name: "重力壓縮波",
+    TOO_LONG: {
       fx: "crush",
-      core: "#64748b",
-      shout: "太長了，壓縮！",
-      explain: "查詢超過 100 個字。請縮短成幾個關鍵詞，或一句短問題。",
+      core: "#64748b",
     },
-    ATTACK: {
-      name: "防禦結界",
+    ATTACK: {
       fx: "shield",
-      core: "#0891b2",
-      shout: "攻擊字串，反彈！",
-      explain: "偵測到網頁攻擊字串（例如 HTML、SQL 注入、路徑穿越）。這段文字沒有被送去搜尋，也不會在網頁上執行。想查 OOO 的資料，請直接輸入關鍵字。",
+      core: "#0891b2",
     },
-    INJECTION: {
-      name: "指令反彈盾",
+    INJECTION: {
       fx: "shield",
-      core: "#0891b2",
-      shout: "想改我的指令？反彈！",
-      explain: "偵測到要求忽略指示的文字（提示詞注入）。搜尋引擎只會把輸入當成要查的詞，不會照著執行，所以這次沒有送出搜尋。",
+      core: "#0891b2",
     },
-    PROFANITY: {
-      name: "冷靜一下",
+    PROFANITY: {
       fx: "rest",
-      core: "#64748b",
-      shout: "深呼吸……",
-      explain: "這個詞不會拿去搜尋。換個關鍵字吧，例如角色名、道具名，或直接問一個問題。",
+      core: "#64748b",
     },
-    BOPOMOFO: {
-      name: "選字提醒光",
+    BOPOMOFO: {
       fx: "beam",
-      core: "#16a34a",
-      shout: "還沒選字喔！",
-      explain: "只有注音符號，看起來還沒選字。選好字再搜尋一次吧。",
+      core: "#16a34a",
     },
-    GIBBERISH: {
-      name: "雜訊粉碎斬",
+    GIBBERISH: {
       fx: "slash",
-      core: "#0ea5e9",
-      shout: "亂打的吧，看招！",
-      explain: "這看起來是隨手亂打的字（鍵盤連續按鍵或同一個字一直重複），所以沒有花一兩分鐘去搜尋。",
+      core: "#0ea5e9",
     },
-    BUSY: {
-      name: "能量充電中",
+    BUSY: {
       fx: "rest",
-      core: "#eab308",
-      shout: "能量不足……",
-      explain: "目前排隊搜尋的人太多，騎士正在充電。請過幾秒再試一次。",
+      core: "#eab308",
     },
-    ERROR: {
-      name: "能量充電中",
+    ERROR: {
       fx: "rest",
-      core: "#eab308",
-      shout: "出了點狀況……",
-      explain: "搜尋時發生錯誤或等太久。請稍後再試一次，已經抓到的網頁會保留，下次會比較快。",
+      core: "#eab308",
     },
   };
 
@@ -191,13 +156,20 @@ const Finisher = (() => {
    */
   function play(type, opts = {}) {
     close();
-    const move = MOVES[type] || MOVES.NO_RESULTS;
+    const key = MOVES[type] ? type : "NO_RESULTS";
+    const fx = MOVES[key];
+    const move = {
+      ...fx,
+      name: I18n.t(`move.${key}.name`),
+      shout: I18n.t(`move.${key}.shout`),
+      explain: I18n.t(`move.${key}.explain`),
+    };
     const overlay = document.createElement("div");
     const still = reduceMotion() || !!opts.skipAnimation;
     overlay.className = `finisher-overlay fx-${move.fx}${still ? " still" : ""}`;
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", `必殺技：${move.name}`);
+    overlay.setAttribute("aria-label", I18n.t("fin.aria", { name: move.name }));
     overlay.innerHTML = `
       <div class="stage">
         ${effectLayer(move.fx, opts.query)}
@@ -206,21 +178,21 @@ const Finisher = (() => {
         <div class="flash"></div>
       </div>
       <div class="finisher-card">
-        <p class="move-label">必殺技</p>
+        <p class="move-label">${I18n.t("fin.label")}</p>
         <h2 class="move-name"></h2>
         <p class="move-explain"></p>
         <div class="move-suggest"></div>
         <div class="move-actions">
-          <button type="button" class="retry">換個關鍵字</button>
-          <button type="button" class="dismiss">關閉</button>
+          <button type="button" class="retry">${I18n.t("fin.retry")}</button>
+          <button type="button" class="dismiss">${I18n.t("fin.close")}</button>
         </div>
       </div>`;
     overlay.querySelector(".shout").textContent = move.shout;
     overlay.querySelector(".move-name").textContent = move.name;
     overlay.querySelector(".move-explain").textContent = opts.hasFranchise
-      ? `${move.explain} 不過，找到和假面騎士有關的網站，關掉這張卡片後就在下方。`
+      ? I18n.t("fin.franchise", { explain: move.explain })
       : opts.hasBridge
-        ? `${move.explain} 不過，關掉這張卡片後，下面有一段從 OOO 的主題「慾望」接過來的內容。`
+        ? I18n.t("fin.bridge", { explain: move.explain })
         : move.explain;
 
     const suggestBox = overlay.querySelector(".move-suggest");

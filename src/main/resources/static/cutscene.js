@@ -2,9 +2,11 @@
  * 搜尋動畫影片（2026-12-10 新增），全螢幕播放，播放時暫停背景音樂（bgm.js）：
  *   等待中：henshin/henshin-by-form/ 洗牌輪播，一支播完換下一支；整輪每支都播過一次才重新洗牌（重新整理也記得）。
  *   搜尋的是某個組合（點組合卡片，或查詢裡有組合名稱）時，第一支固定播那個型態的變身，之後才照洗牌順序。
- *   搜尋成功：接 super-kick/ 隨機一支；結果先在影片底下排好，影片一播完就看到結果。
- *   搜尋失敗：接 bomb/ 的影片，播完再出現必殺技說明卡。
- * 結果好了之後，變身影片至少播 MIN_HENSHIN_SECONDS 秒就切到結尾影片（結果來自快取時不必看完整支變身）。
+ *   搜尋成功：接 super-kick/ 的必殺技影片，也是洗牌輪播（三支都播過才重新洗牌，2026-12-14）；
+ *   結果先在影片底下排好，影片一播完就看到結果。
+ *   搜尋失敗：接 bomb/ 的影片，播完再放必殺技動畫與說明卡（finisher.js）。
+ * 結果好了之後，變身影片播完才接結尾影片（2026-12-14：原本播 3 秒就自動切，點組合卡片時看不完變身）；
+ * 想早點看結果就按「跳過」或 Esc。
  * 影片片段與音量在 CLIPS、KIND_GAIN 設定（影片檔不進 git，所以在這裡剪，不改檔案）。
  * 影片清單來自 /api/cutscenes；資料夾沒放影片（例如別台電腦）時什麼都不播，網站照常運作。
  * 結果好了、還在播變身時，右上角有「跳過」（或按 Esc），直接出招；必殺技與爆炸影片不能跳過。
@@ -36,9 +38,11 @@ const Cutscene = (() => {
     "bomb.mp4": { start: 1, trimEnd: 2 },
   };
   /** 各種影片的音量倍數（影片本身的音量最大只到 1，要更大聲得經過 Web Audio）。super-kick 的影片比較小聲。 */
-  const KIND_GAIN = { kick: 3 }; // 2026-12-10：2 倍還是偏小聲，再調大
-  /** 結果好了之後，變身影片至少播幾秒才切到結尾影片。 */
-  const MIN_HENSHIN_SECONDS = 3;
+  // 2026-12-10：必殺技 2 倍還是偏小聲，調到 3 倍；2026-12-14：爆炸影片原本沒設定（1 倍）太小聲，也調到 3 倍。
+  // 放大後由限幅器（unlockSound）壓住峰值，不會破音
+  const KIND_GAIN = { kick: 3, bomb: 3 };
+  /** 保險：結果好了、變身影片卻卡住（一直沒開始播，或這麼久都沒有進度）時，就直接出招。 */
+  const STUCK_MS = 8000;
 
   // 變身影片的洗牌袋：還沒播的影片（照順序取），整輪播完才重新洗牌；存在 localStorage，重新整理也記得
   const BAG_KEY = "ooo-henshin-bag";
@@ -76,25 +80,28 @@ const Cutscene = (() => {
   overlay.className = "cutscene-overlay hidden";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-label", "搜尋動畫");
+  overlay.setAttribute("aria-label", I18n.t("cut.label"));
+  overlay.dataset.i18nAriaLabel = "cut.label";
   overlay.innerHTML = `
     <div class="cutscene-stage">
       <video class="cutscene-video" playsinline preload="auto"></video>
-      <button type="button" class="cutscene-unmute hidden">🔇 點一下開聲音</button>
-      <button type="button" class="cutscene-skip hidden">跳過 ▶▶</button>
+      <button type="button" class="cutscene-unmute hidden" data-i18n="cut.unmute">${I18n.t("cut.unmute")}</button>
+      <button type="button" class="cutscene-skip hidden" data-i18n="cut.skip">${I18n.t("cut.skip")}</button>
     </div>
-    <aside class="cutscene-panel" aria-label="搜尋進度">
-      <p class="cp-label">搜尋進度</p>
+    <aside class="cutscene-panel" aria-label="${I18n.t("cut.panel")}" data-i18n-aria-label="cut.panel">
+      <p class="cp-label" data-i18n="cut.panel">${I18n.t("cut.panel")}</p>
       <p class="cp-query"></p>
       <p class="cp-status" aria-live="polite"></p>
+      <p class="cp-reason hidden" aria-live="polite"></p>
       <p class="cp-timer"></p>
-      <button type="button" class="cp-cancel hidden">✕ 取消搜尋</button>
+      <button type="button" class="cp-cancel hidden" data-i18n="cut.cancel">${I18n.t("cut.cancel")}</button>
       <ol class="cp-steps"></ol>
     </aside>`;
   const video = overlay.querySelector("video");
   const panel = overlay.querySelector(".cutscene-panel");
   const queryEl = overlay.querySelector(".cp-query");
   const statusEl = overlay.querySelector(".cp-status");
+  const reasonEl = overlay.querySelector(".cp-reason");
   const timerEl = overlay.querySelector(".cp-timer");
   const stepsEl = overlay.querySelector(".cp-steps");
   const unmuteBtn = overlay.querySelector(".cutscene-unmute");
@@ -117,20 +124,21 @@ const Cutscene = (() => {
 
   function tick() {
     const seconds = Math.floor((Date.now() - startedAt) / 1000);
-    const limit = limitSeconds % 60 === 0 ? `${limitSeconds / 60} 分鐘` : `${limitSeconds} 秒`;
-    timerEl.textContent = `⏱ 已經 ${seconds} 秒・時間上限 ${limit}`;
+    const limit = limitSeconds % 60 === 0 ? I18n.t("time.min", { n: limitSeconds / 60 }) : I18n.t("time.sec", { n: limitSeconds });
+    timerEl.textContent = I18n.t("cut.timer", { s: seconds, limit });
   }
 
   function stopTimer(final) {
     if (timer) clearInterval(timer);
     timer = null;
-    if (final && startedAt) timerEl.textContent = `⏱ 共 ${Math.floor((Date.now() - startedAt) / 1000)} 秒`;
+    if (final && startedAt) timerEl.textContent = I18n.t("cut.total", { s: Math.floor((Date.now() - startedAt) / 1000) });
   }
 
   function resetPanel(query) {
     stopTimer(false);
     queryEl.textContent = query ? `「${query}」` : "";
-    setStatus("搜尋中…");
+    setStatus(I18n.t("cut.searching"));
+    setReason("");
     stepsEl.innerHTML = "";
     startedAt = Date.now();
     tick();
@@ -150,21 +158,26 @@ const Cutscene = (() => {
     stepsEl.scrollTop = stepsEl.scrollHeight;
   }
 
+  /** 播爆炸影片時，狀態下方顯示失敗的簡短原因（app.js 傳入，已是目前語言）；空字串表示不顯示。 */
+  function setReason(text) {
+    reasonEl.textContent = text || "";
+    reasonEl.classList.toggle("hidden", !text);
+  }
+
   function markReady(kind) {
     stopTimer(true);
     [...stepsEl.children].forEach((li) => li.classList.remove("current"));
-    if (kind === "kick") setStatus("✔ 找到了！變身完成後出招", "ok");
-    else setStatus("✖ 搜尋結束，變身完成後揭曉", "bad");
+    if (kind === "kick") setStatus(I18n.t("cut.foundWait"), "ok");
+    else setStatus(I18n.t("cut.failWait"), "bad");
   }
 
   function markFinale(kind) {
     stopTimer(true);
     [...stepsEl.children].forEach((li) => li.classList.remove("current"));
-    if (kind === "kick") setStatus("✔ 出招！影片結束就看到結果", "ok");
-    else setStatus("✖ 搜尋失敗", "bad");
+    if (kind === "kick") setStatus(I18n.t("cut.foundGo"), "ok");
+    else setStatus(I18n.t("cut.failGo"), "bad");
   }
 
-  const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
   let firstForm = null; // 這次搜尋第一支要播的型態，例如 "Tatoba"（對應 01-Tatoba.mp4）
   let lastForm = null; // 最後播的變身型態（小寫，例如 "tajador"）：結果的揭曉特效（reveal.js）用它決定屬性
@@ -175,18 +188,35 @@ const Cutscene = (() => {
   /** 影片檔名去掉編號與副檔名：/cutscene/henshin/01-Tatoba.mp4 → "tatoba"。 */
   const formOf = (src) => fileOf(src).replace(/\.\w+$/, "").replace(/^\d+[-_ ]*/, "").toLowerCase();
 
-  /** 洗牌（Fisher–Yates）；新一輪的第一支不能是上一輪最後播的那支。 */
-  function shuffled(list) {
+  /** 洗牌（Fisher–Yates）；新一輪的第一支不能是上一輪最後播的那支（avoid）。 */
+  function shuffled(list, avoid = lastHenshin) {
     const order = [...list];
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [order[i], order[j]] = [order[j], order[i]];
     }
-    if (order.length > 1 && order[0] === lastHenshin) {
+    if (order.length > 1 && order[0] === avoid) {
       const k = 1 + Math.floor(Math.random() * (order.length - 1));
       [order[0], order[k]] = [order[k], order[0]];
     }
     return order;
+  }
+
+  /**
+   * 結尾影片（kind = "kick" 必殺技、"bomb" 爆炸）的洗牌袋，和變身影片同樣的規則：
+   * 整輪每支都播過一次才重新洗牌，新一輪第一支不會是剛播過的那支；存在 localStorage，重新整理也記得。
+   */
+  function pickFinale(kind, list) {
+    const bagKey = `ooo-finale-bag-${kind}`;
+    const lastKey = `ooo-finale-last-${kind}`;
+    const saved = load(bagKey, []);
+    let finaleBag = Array.isArray(saved) ? saved.filter((s) => typeof s === "string" && list.includes(s)) : [];
+    const last = load(lastKey, null);
+    if (!finaleBag.length) finaleBag = shuffled(list, last);
+    const src = finaleBag.shift();
+    save(bagKey, finaleBag);
+    save(lastKey, src);
+    return src;
   }
 
   /** 從洗牌袋取下一支變身影片；指定型態時先播那支（也從袋子裡拿掉，這一輪不再重複）。 */
@@ -313,9 +343,6 @@ const Cutscene = (() => {
     clip.stopAt = stop != null && stop > clip.start ? stop : null;
   });
 
-  /** 這支變身影片已經播夠 MIN_HENSHIN_SECONDS 秒了嗎。 */
-  const henshinPlayedEnough = () =>
-    mode === "waiting" && started && video.currentTime - (clip ? clip.start : 0) >= MIN_HENSHIN_SECONDS;
 
   /** 讓等著結尾影片的程式往下跑；played：有沒有真的播出影片。 */
   function settle(played) {
@@ -380,7 +407,7 @@ const Cutscene = (() => {
     mode = "finale";
     markFinale(kind);
     show();
-    playSrc(pick(list), kind);
+    playSrc(pickFinale(kind, list), kind);
     // 保險：影片 6 秒內都沒開始播（瀏覽器擋住、檔案壞掉），就直接顯示結果，不讓結果卡在黑幕後面
     const playing = session;
     setTimeout(() => {
@@ -420,7 +447,6 @@ const Cutscene = (() => {
   video.addEventListener("timeupdate", () => {
     lastProgressAt = Date.now();
     if (clip && clip.stopAt != null && video.currentTime >= clip.stopAt) onClipEnd();
-    else if (pendingKind && henshinPlayedEnough()) playFinale(pendingKind); // 結果好了，變身也播夠了：出招
   });
   video.addEventListener("error", () => {
     if (!video.getAttribute("src")) return; // close() 清掉 src 時也會觸發
@@ -478,18 +504,19 @@ const Cutscene = (() => {
     /** 伺服器回報的進度：queued 時顯示排隊位置；steps 是最近的進度訊息。 */
     setProgress({ queued = false, position = 0, steps = [] } = {}) {
       if (!(mode === "starting" || mode === "waiting") || pendingKind) return;
-      setStatus(queued ? `排隊中：前面還有 ${position} 個查詢` : "搜尋中…");
+      setStatus(queued ? I18n.t("cut.queued", { n: position }) : I18n.t("cut.searching"));
       addSteps(steps);
     },
 
     /**
      * 搜尋結束：kind 是 "kick"（成功）或 "bomb"（失敗）。
-     * 變身影片還在播時，等它至少播滿 MIN_HENSHIN_SECONDS 秒再接；now 為 true 時立刻切換
+     * 變身影片還在播時，等它播完再接（使用者可以按「跳過」）；now 為 true 時立刻切換
      * （例如查詢太長、連不上伺服器，不必讓人等變身）。
      * 回傳的 Promise 在結尾影片播完或被跳過時得到 true；沒有影片可播時得到 false。
      */
-    async finale(kind, { now = false } = {}) {
+    async finale(kind, { now = false, reason = "" } = {}) {
       settle(true); // 上一次還沒結束的結尾（理論上不會發生）
+      setReason(kind === "bomb" ? reason : "");
       const finished = new Promise((resolve) => {
         resolveFinale = resolve;
       });
@@ -498,17 +525,20 @@ const Cutscene = (() => {
       if (!now && (mode === "starting" || mode === "waiting")) {
         pendingKind = kind;
         markReady(kind);
-        if (mode === "waiting") {
-          updateSkip();
-          if (henshinPlayedEnough()) playFinale(kind);
-        }
-        // 保險：變身影片卡住（一直沒開始播或沒進度）時，最多再等 8 秒就出招，不讓結果卡在黑幕後面
+        if (mode === "waiting") updateSkip();
+        // 保險：變身影片卡住時不讓結果一直卡在黑幕後面。正常播放中的影片不會被切掉，只有
+        // 一直沒開始播（started 為 false）或 STUCK_MS 都沒有進度時才直接出招
         const waitingSession = session;
-        setTimeout(() => {
-          if (waitingSession === session && (mode === "starting" || mode === "waiting") && pendingKind) {
+        const readyAt = Date.now();
+        lastProgressAt = Date.now();
+        const watchdog = setInterval(() => {
+          if (waitingSession !== session || !(mode === "starting" || mode === "waiting") || !pendingKind) {
+            clearInterval(watchdog);
+          } else if ((!started && Date.now() - readyAt > STUCK_MS) || (started && Date.now() - lastProgressAt > STUCK_MS)) {
+            clearInterval(watchdog);
             playFinale(pendingKind);
           }
-        }, 8000);
+        }, 1000);
         return finished;
       }
       const token = session;
