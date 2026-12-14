@@ -1061,7 +1061,7 @@ ds = [
     ["LRU（LinkedHashMap）", "最近 100 個查詢的結果快取", "SearchService"],
 ]
 table(s, 0.6, 1.7, 12.13, ds, [2.4, 5.83, 3.9], size=12, row_h=0.47, first_col_color=YEL)
-text(s, 0.6, 6.55, 12.1, 0.35, "79 個 Java 檔（src/main）；414 個 JUnit 測試全部通過（2026-12-14）", size=12, color=MUTE)
+text(s, 0.6, 6.55, 12.1, 0.35, "80 個 Java 檔（src/main）；418 個 JUnit 測試全部通過（2026-12-14）", size=12, color=MUTE)
 notes(s, "附錄：課堂資料結構對照表，被問到時再翻。")
 
 # ---------- 附錄 B：刁鑽輸入 ----------

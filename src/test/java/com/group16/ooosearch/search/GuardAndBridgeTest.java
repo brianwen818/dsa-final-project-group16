@@ -65,6 +65,61 @@ class GuardAndBridgeTest {
     }
 
     @Test
+    void randomKeyMashingWithVowelsIsGibberish() {
+        // 有母音、不是鍵盤連續排列，舊規則抓不到；字母組合不像英文（罕見 bigram ≥ 3 個且 ≥ 20%）
+        for (String q : List.of("wjfidosospodjjso", "kdjfoweiruqp", "fjdkslaieowpq", "sjdhfkweoiru", "dkfjghaleiwo",
+                "WJFIDOSOSPODJJSO", "wjfidosospodjjso kdjfoweiruqp", "wjfidosospodjjso!!")) {
+            assertTrue(InputGuard.isGibberish(q, known), q);
+        }
+        // 每個詞都要是亂打才算：後面接了正常的詞就照常搜尋
+        assertFalse(InputGuard.isGibberish("wjfidosospodjjso 安卡", known));
+        assertFalse(InputGuard.isGibberish("wjfidosospodjjso Ankh", known));
+    }
+
+    @Test
+    void realWordsNamesAndCompoundsAreNotMistakenForKeyMashing() {
+        for (String q : List.of(
+                // 英文長字、子音很多的字
+                "strengths", "rhythmical", "xylophone", "pneumonia", "jackfruit", "blackjack", "hitchhiking",
+                "kickboxing", "breakthrough", "jabberwocky", "zigzagging",
+                // 外國人名（不在關鍵字表）
+                "schwarzenegger", "tchaikovsky", "dostoevsky", "przewalski", "Taylor Swift",
+                // OOO 與特攝的日文羅馬拼音，故意不給已知寫法表
+                "Gatakiriba", "Latorartar", "Burakawani", "Medajalibur", "Kougami Kousei", "Tajador Eternity",
+                "Kyouryuuger", "Ryuunosuke",
+                // 兩個詞黏在一起：接縫處有罕見組合，但只有 2 個
+                "duckduckgo", "hawkgatling", "kurzgesagt")) {
+            assertFalse(InputGuard.isGibberish(q, Set.of()), q);
+        }
+    }
+
+    @Test
+    void rareBigramRuleCountsPairsAndNeedsEnoughOfThem() {
+        assertEquals(422, InputGuard.COMMON_BIGRAMS.size());
+        assertTrue(InputGuard.COMMON_BIGRAMS.stream().allMatch(b -> b.matches("[a-z]{2}")));
+        assertEquals(3, InputGuard.rareBigrams("wjfidosospodjjso")); // wj、jf、jj
+        assertEquals(2, InputGuard.rareBigrams("duckduckgo"));       // kd、kg
+        assertEquals(0, InputGuard.rareBigrams("gatakiriba"));
+        // 少於 8 個字母不看這條規則（3 個罕見組合，但太短）
+        assertTrue(InputGuard.rareBigrams("wjfjjq") >= 3);
+        assertFalse(InputGuard.isGibberishWord("wjfjjqo"));
+    }
+
+    @Test
+    void knownFormsWouldPassTheRareBigramRuleEvenWithoutTheExemption() {
+        // 已知寫法本來就不算亂打；這裡確認罕見 bigram 規則本身也不會誤判關鍵字表與同義詞表的英文寫法
+        for (String form : known) {
+            for (String word : form.toLowerCase().split("[^a-z]+")) {
+                if (word.length() >= InputGuard.BIGRAM_MIN_LENGTH) {
+                    int rare = InputGuard.rareBigrams(word);
+                    assertFalse(rare >= InputGuard.RARE_BIGRAM_MIN_COUNT
+                            && rare * 100 >= InputGuard.RARE_BIGRAM_PERCENT * (word.length() - 1), form);
+                }
+            }
+        }
+    }
+
+    @Test
     void emojiBecomeWordsAndThreeMedalsBecomeACombo() {
         assertEquals("貓咪", QueryBridge.bridge("🐱").query());
         assertEquals("塔托巴組合", QueryBridge.bridge("🦅🐯🦗").query());

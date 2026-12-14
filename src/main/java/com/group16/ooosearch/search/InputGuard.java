@@ -18,7 +18,7 @@ import com.group16.ooosearch.scoring.BoyerMoore;
  *   <li>{@link Kind#INJECTION}：要 AI 忽略指示的「提示詞注入」（Stage 6 會把搜尋結果交給 LLM，所以也要擋）。</li>
  *   <li>{@link Kind#PROFANITY}：髒話，不搜尋、網頁上也不再顯示原字。</li>
  *   <li>{@link Kind#BOPOMOFO}：只有注音符號，多半是打字還沒選字。</li>
- *   <li>{@link Kind#GIBBERISH}：亂打（鍵盤連續排列、同一個字一直重複）。</li>
+ *   <li>{@link Kind#GIBBERISH}：亂打（鍵盤連續排列、同一個字一直重複、沒有母音、字母組合不像英文）。</li>
  * </ul>
  *
  * 固定字串用課堂的 Boyer-Moore 比對（每個字串的 last 表只建一次），需要彈性的模式才用正規表示式。
@@ -53,6 +53,36 @@ public final class InputGuard {
     private static final Pattern LATIN_WORD = Pattern.compile("[a-z]+");
     private static final Pattern VOWEL = Pattern.compile("[aeiouy]");
     private static final Pattern BOPOMOFO = Pattern.compile("[\\p{IsBopomofo}ˇˋˊ˙]");
+
+    /**
+     * 英文（含 OOO 的日文羅馬拼音）裡常見的相鄰兩字母，其餘 254 種（wj、jf、jj、qz…）算罕見。
+     * 由 {@code cli/CommonBigramsBuilder} 統計網頁快取產生（2026-12-14：3,208 個網頁、15,090 個詞、涵蓋 99% 的 bigram）。
+     */
+    static final Set<String> COMMON_BIGRAMS = Set.of((
+            "aa ab ac ad ae af ag ah ai aj ak al am an ao ap aq ar as at au av aw ax ay az ba bb bc bd be bf bi bl bo " +
+            "br bs bt bu by ca cb cc cd ce cf cg ch ci ck cl cm cn co cr cs ct cu cy da db dc dd de df dg dh di dj dl " +
+            "dm dn do dp dr ds dt du dv dw dy ea eb ec ed ee ef eg eh ei ej ek el em en eo ep eq er es et eu ev ew ex " +
+            "ey ez fa fb fc fd fe ff fi fl fo fr ft fu fy ga gb gd ge gg gh gi gl gm gn go gr gs gt gu gy ha hb hd he " +
+            "hg hi hl hm hn ho hr hs ht hu hy ia ib ic id ie if ig ih ii ij ik il im in io ip iq ir is it iu iv iw ix " +
+            "iy iz ja je ji jo js ju ka ke kh ki kk kl kn ko kr ks kt ku ky la lb lc ld le lf lg li lk ll lm lo lp ls " +
+            "lt lu lv ly ma mb mc me mi ml mm mn mo mp ms mu my na nb nc nd ne nf ng nh ni nj nk nl nm nn no np nr ns " +
+            "nt nu nv nw ny nz oa ob oc od oe of og oh oi oj ok ol om on oo op or os ot ou ov ow ox oy oz pa pc pe pg " +
+            "ph pi pl pm po pp pr ps pt pu py qu ra rb rc rd re rf rg rh ri rk rl rm rn ro rp rr rs rt ru rv rw ry sa " +
+            "sb sc sd se sf sh si sk sl sm sn so sp sq sr ss st su sv sw sy ta tb tc te th ti tl tm tn to tp tr ts tt " +
+            "tu tv tw ty tz ua ub uc ud ue uf ug uh ui uj uk ul um un uo up ur us ut uu uv uy uz va ve vi vo wa we wh " +
+            "wi wl wn wo wr ws wt xa xc xe xi xp xt xx ya yb yc yd ye yi yl ym yn yo yp yr ys yt yu yw za ze zh zi zo " +
+            "zu zz").split(" "));
+    /** 罕見 bigram 規則只看這麼長的詞：短詞（Ankh、nvda）樣本太少，容易誤判。 */
+    static final int BIGRAM_MIN_LENGTH = 8;
+    /**
+     * 罕見 bigram 至少 {@value #RARE_BIGRAM_MIN_COUNT} 個、而且占 {@value #RARE_BIGRAM_PERCENT}% 以上才算亂打。
+     * 只看比例的話，兩個詞黏在一起的複合字在接縫處會出現罕見組合（duckduckgo 的 kd、kg：2 個、0.22），所以也要求個數。
+     * 2026-12-14 校正：網頁快取中至少出現在 3 個網頁、8 個字母以上的 5,462 個詞，被判成亂打的 11 個全是亂數字串
+     * （ajannsxjjx、fjdiidfs）；隨機 8～20 個字母的字串約 79% 被抓到。已知會誤判的真實詞：波蘭姓氏 kowalczyk。
+     */
+    static final int RARE_BIGRAM_MIN_COUNT = 3;
+    /** 用整數百分比比較，避免浮點誤差（0.2 × 15 在 double 是 3.0000000000000004，剛好 3 個會被漏掉）。 */
+    static final int RARE_BIGRAM_PERCENT = 20;
 
     private InputGuard() {
     }
@@ -176,6 +206,26 @@ public final class InputGuard {
             return true;
         }
         // 5 個字母以上卻完全沒有母音（sdfgh、xkcdjq）
-        return w.length() >= 5 && !VOWEL.matcher(w).find();
+        if (w.length() >= 5 && !VOWEL.matcher(w).find()) {
+            return true;
+        }
+        // 隨手亂按：有母音、也不是鍵盤連續排列，但字母組合不像英文（2026-12-14）。
+        // wjfidosospodjjso 的 15 個相鄰兩字母中，wj、jf、jj 罕見：3 個、0.2
+        if (w.length() < BIGRAM_MIN_LENGTH) {
+            return false;
+        }
+        int rare = rareBigrams(w);
+        return rare >= RARE_BIGRAM_MIN_COUNT && rare * 100 >= RARE_BIGRAM_PERCENT * (w.length() - 1);
+    }
+
+    /** 相鄰兩字母中，不在 {@link #COMMON_BIGRAMS} 的個數（w 是小寫英文字母）。 */
+    static int rareBigrams(String w) {
+        int rare = 0;
+        for (int i = 0; i + 2 <= w.length(); i++) {
+            if (!COMMON_BIGRAMS.contains(w.substring(i, i + 2))) {
+                rare++;
+            }
+        }
+        return rare;
     }
 }

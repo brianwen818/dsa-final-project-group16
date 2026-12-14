@@ -849,8 +849,9 @@ notes/homeworks/
 | 搜尋中可以取消（按鈕、Esc，伺服器端也會停）；修正超級塔托巴、蛇龜鱷圖卡搜尋失敗 | 温亮達 | — | 已完成（12/14） | [2026-12-14-web-report](notes/stage-reports/2026-12-14-web-report.md) |
 | 計分改良：長度正規化＋標題加權；Stage 1–4 結果、NDCG@10、簡報重新產生 | 温亮達 | — | 已完成（12/14） | [2026-12-14-scoring-report](notes/stage-reports/2026-12-14-scoring-report.md) |
 | Demo 多人使用：時間上限最多 1 分鐘（伺服器也限制）、聯想詞重搜只重搜 1 個詞；必殺技影片洗牌輪播（三支都播過才重洗）；CSS／JS 加版本號避免手機用舊檔；右上角中英文切換（只翻介面，伺服器的進度與說明維持中文，`static/i18n.js`） | 温亮達 | — | 已完成（12/14） | [2026-12-14-web-report](notes/stage-reports/2026-12-14-web-report.md) |
+| 期末簡報改成 PPTX（範例「貓咪」、可上傳 Google Slides）；網站預熱腳本 `warm-up-site.ps1`；必殺技影片整段播完（預載＋放寬卡住判斷）；亂打偵測加「罕見相鄰兩字母」規則 | 温亮達 | — | 已完成（12/14） | [2026-12-14-wrapup-report](notes/stage-reports/2026-12-14-wrapup-report.md) |
 
-全部 414 個測試通過（`./mvnw test`，2026-12-14），其中 230 個是「隨便輸入」測試（`RobustQueryTest`）。
+全部 418 個測試通過（`./mvnw test`，2026-12-14），其中 230 個是「隨便輸入」測試（`RobustQueryTest`）。
 
 **待處理：**
 
