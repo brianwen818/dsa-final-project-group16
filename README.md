@@ -7,7 +7,9 @@
 </p>
 <p align="center"><sub>圖片來源：<a href="https://www.amazon.co.jp/dp/4798623571">《DETAIL OF HEROES EX 仮面ライダーオーズ》封面</a>，版權屬 Toei / Ishimori Pro 所有</sub></p>
 
-> 本文件整理第一週以來的討論結果，作為全組的開發依據。原始討論見 [notes/first-week-discussion.md](notes/first-week-discussion.md)。
+> 本文件原本整理第一週以來的討論結果，作為全組的開發依據（原始討論見 [notes/first-week-discussion.md](notes/first-week-discussion.md)）。各節保留原始計畫，並標註實際做法與完成日期。
+>
+> **目前進度（2026-12-15）：** Stage 0–5 全部完成，網站公開於 https://ooo-search.com（Demo 時開啟）；Stage 6 完成 ChatGPT、Gemini 的比較，DeepSeek 未測。期末簡報與[報告準備手冊](docs/presentation/期末報告準備手冊.pdf)已完成，12/17 上台報告與 Demo。最新狀態見[第 9 節](#目前狀態2026-12-15)。
 
 ---
 
@@ -39,7 +41,7 @@
 2. 爬取網站及其子頁面計分：分數 = OOO 關鍵字分數 × 查詢詞相關度，兩者缺一不可
 3. 重新排名，比 Google 的原始排名更貼近「資料完整度」，並說明**為什麼相關**：附上網頁中同時提到查詢詞與 OOO 的段落、這段在講誰（例如「卡佳里」）與圖片（見 [4.5](#45-stage-590上線)）
 4. 自動擴充相關關鍵字（如「塔托巴組合」、「鴻上集團」）再次搜尋
-5. 以網站形式公開提供服務，並與 ChatGPT、Gemini、DeepSeek 等 LLM 的回答比較
+5. 以網站形式公開提供服務（https://ooo-search.com），並與 LLM 的回答比較（計畫比較 ChatGPT、Gemini、DeepSeek；實際完成 ChatGPT、Gemini）
 
 ### 為什麼選這個主題
 
@@ -47,7 +49,7 @@
 - ~~**其他不重要理由:**~~
   - **資料來源多**：有中文維基、Kamen Rider Wiki（Fandom）、萌娘百科、巴哈姆特等專門內容可爬。
   - **名稱中日英混用**：如「OOO／歐茲／オーズ」、「安卡／Ankh／アンク」，適合在 Stage 1 做同義詞合併，在 Stage 4 展示語意擴充。
-  - **LLM 容易答錯**：特攝作品的冷門細節（核心硬幣種類與顏色、中文譯名）常被 LLM 亂答，Stage 6 可以凸顯檢索結果的價值。
+  - **LLM 容易答錯**：特攝作品的冷門細節（核心硬幣種類與顏色、中文譯名）常被 LLM 亂答，Stage 6 可以凸顯檢索結果的價值。（實測結果不同：直接問 ChatGPT、Gemini，15 題的正確性都是滿分，但都不附來源；我們的價值在於附上可查證的出處，見 [4.6](#46-stage-6100與-llm-比較)。）
 
 ### 整體流程
 
@@ -59,7 +61,7 @@
 ### 本專案的兩個目標
 
 1. **用到課堂所學**：HW2–HW6 的繼承、字串搜尋、有序串列、Stack、樹都要在專案中用到（對照見 [4.8](#48-課堂作業對照)）。
-2. **在課堂所學上延伸**：例如用 BFS 自動建樹取代手動 `addChild`、用 Aho-Corasick 一次比對多個關鍵字、自己實作 TF-IDF。
+2. **在課堂所學上延伸**：例如用 BFS 自動建樹取代手動 `addChild`、自己實作 TF-IDF 與共現圖、用 Wikidata 分類樹的 BFS 把任意詞接回 OOO。原本也想用 Aho-Corasick 一次比對多個關鍵字，沒有做。
 
 ---
 
@@ -79,8 +81,8 @@
 |---|---|
 | 專案建置、套件管理 | Maven |
 | 抓網頁、解析 HTML | Jsoup |
-| 中文斷詞 | HanLP 或 jieba-analysis（擇一，需加自訂詞典） |
-| 日文斷詞（視需要） | Kuromoji |
+| 中文斷詞 | jieba-analysis（加自訂詞典；HanLP、日文斷詞的 Kuromoji 最後沒有用到） |
+| JSON 解析（MediaWiki、Wikidata API） | Gson、Jackson |
 | 抓 Google 對照組（僅離線使用） | Selenium（Java 版） |
 | 網站後端 | Spring Boot |
 | 測試 | JUnit 5 |
@@ -92,8 +94,8 @@
 | 需求 | ❌ 不採用（付費或已停止服務） | ✅ 採用（免費） |
 |---|---|---|
 | 搜尋網址 | Google Custom Search API（已不接受新用戶，2027/1/1 關閉）、Bing Search API（已退役）、SerpAPI／Brave（免費額度太少或須綁卡） | DuckDuckGo HTML 版、MediaWiki 搜尋 API、Selenium 離線抓 Google 結果 |
-| 部署 | Railway（無長期免費方案）、GCP（須綁卡） | Render 免費方案，或本機執行加 Cloudflare Tunnel |
-| LLM 比較 | 付費 API | 在已訂閱的網頁介面手動提問；需要自動化時用 Gemini API 免費額度 |
+| 部署 | Railway（無長期免費方案）、GCP（須綁卡） | 本機執行加 Cloudflare Tunnel（實際採用，2026-12-13；Render 免費方案是原本的備案） |
+| LLM 比較 | 付費 API | 在已訂閱的網頁介面手動提問（實際做法）；需要自動化時用 Gemini API 免費額度 |
 
 ---
 
@@ -107,28 +109,30 @@
 | 程式組 | 廖若羽 | Stage 2 |
 | 程式組 | 蔡妙青 | Stage 4 |
 | 測試、前後端與其他工作組 | 劉又綺、鄭年芮 | Proposal、Stage 3、Stage 5、Stage 6（兩人自行協調） |
-| 尚未分配 | — | PPT、上台報告 |
+| 簡報與上台 | 全員 | 簡報初稿由温亮達製作（12/14），組員修改成英文最終版；上台分五段：温亮達負責 01 主題與動機、06 分工與時程與 Demo，Part A–D 由其他四位組員認領（見[報告準備手冊](docs/presentation/期末報告準備手冊.pdf)） |
 
 工作組的順序：
 1. **11/1 前**：先寫 Proposal。
 2. **11/1 後**（或程式組完成 Stage 0–2 後）：一起做 Stage 3，再接 Stage 5、6。
 
 > 程式組完成自己的 Stage 後，請支援 Stage 5、6 與 PPT（見 [8.4](#84-時程與分工)）。
+>
+> **實際情況：** 12 月起全組一起做網站強化與收尾。各人實際補充的工作整理在簡報第 16 頁與報告準備手冊，是依 git 紀錄整理的（GitHub 帳號與組員的對應請組員確認）。
 
 ### 時程
 
-| 項目 | 期限 |
-|---|---|
-| Stage 0 & 1 | 10/22 |
-| Proposal 主題介紹 | 10/22 |
-| Stage 2 | 10/27 |
-| Stage 3 | 11/01 |
-| **Proposal 最終版繳交** | **11/05** |
-| Stage 4 | 11/12 |
-| Stage 5 | 11/19 |
-| Stage 6 | 11/26 |
-| PPT 完稿 | 12/10 |
-| **最終上台 Demo** | **12/17** |
+| 項目 | 期限 | 實際完成 |
+|---|---|---|
+| Stage 0 & 1 | 10/22 | 10/20 |
+| Proposal 主題介紹 | 10/22 | 10/22 |
+| Stage 2 | 10/27 | 10/24（10/31 修正計分） |
+| Stage 3 | 11/01 | 10/28（10/31 修正計分、加入 Google 對照組） |
+| **Proposal 最終版繳交** | **11/05** | 11/05 |
+| Stage 4 | 11/12 | 11/01（11/05 修正） |
+| Stage 5 | 11/19 | 12/10 網站完成；12/13 公開於 ooo-search.com |
+| Stage 6 | 11/26 | 12/11 ChatGPT、Gemini 評分完成（DeepSeek 未測） |
+| PPT 完稿 | 12/10 | 12/14 PPTX 初稿，之後修改成英文最終版；12/15 報告準備手冊 |
+| **最終上台 Demo** | **12/17** | — |
 
 > 完成當前 Stage 後請直接接著做下一個，不要拖延。
 
@@ -246,6 +250,7 @@
 | **輸入** | 一組網站根網址與關鍵字 |
 | **輸出** | 每個網站的名次、總分，以及子網頁樹狀結構（每個節點附關鍵字次數） |
 | **主要 package** | `tree/`、`cli/Stage2Main` |
+| **狀態** | ✅ 已完成（2026-10-24；10/31 修正計分，PR #1），報告見 [stage2-report.md](notes/stage-reports/stage2-report.md) |
 
 **做法：**
 
@@ -282,6 +287,7 @@
 | **輸入** | 任何關鍵字，例如「假面騎士OOO」、「火野映司」、「安卡」，也包括「貓咪」這類和 OOO 沒有直接關係的詞 |
 | **輸出** | 用 Stage 2 演算法重新排名的網站清單，並與 Google 原始排名比較 |
 | **主要 package** | `search/`、`cli/Stage3Main` |
+| **狀態** | ✅ 已完成（2026-10-28；10/31 修正計分並加入 Google 對照組，PR #1），報告見 [stage3-report.md](notes/stage-reports/stage3-report.md) |
 
 > **2026-11-05 更新：查詢限定與查詢詞計分。** 為了讓任何查詢都回傳和 OOO 相關的內容：
 > - `search/QueryScope`：送給維基與 DuckDuckGo 的查詢會加上「假面騎士OOO」（查詢已提到 OOO 時不加）；查詢詞的其他寫法來自 `data/query-synonyms.txt`（例如「貓咪｜貓、猫、ネコ」），每個查詢取前 2 種寫法搜尋。Google 快取仍用原始查詢，因為它是對照組。
@@ -341,7 +347,7 @@ public interface SearchProvider {
 | 變身腰帶購物頁 | 3 | 25 | 3 |
 | Kamen Rider Wiki 安卡 | 7 | 2 | 401 |
 
-（數字為示意。）Google 排在前面的可能是影片或購物頁，但它們文字內容少，在我們的評分中會往下掉，資料完整的百科則會往上升。
+（數字為示意。）Google 排在前面的可能是影片或購物頁，但它們文字內容少，在我們的評分中會往下掉，資料完整的百科則會往上升。實際結果見 [stage3 報告](notes/stage-reports/stage3-report.md) 與 `data/results/stage3-results.csv`；和 Google 的 NDCG@10 盲評見 [evaluation/ndcg-results.md](evaluation/ndcg-results.md)（5 個查詢平均 0.828 對 0.510）。
 
 ### 4.4 Stage 4（80%+）：語意分析與關鍵字擴充
 
@@ -352,10 +358,11 @@ public interface SearchProvider {
 | **輸入** | Stage 3 抓回的網頁與原始關鍵字 |
 | **輸出** | 擴充後的關鍵字集合，以及用它再跑一次 Stage 3 的結果 |
 | **主要 package** | `semantic/`、`cli/Stage4Main` |
+| **狀態** | ✅ 已完成（2026-11-01，PR #2；11/05 修正；12/10 加入專屬程度篩選），報告見 [stage4-report.md](notes/stage-reports/stage4-report.md) |
 
 **做法：**
 
-1. **斷詞**：用 HanLP 或 jieba-analysis。**一定要加自訂詞典**，否則「塔托巴組合」、「鴻上集團」這類專有名詞會被切錯。
+1. **斷詞**：用 HanLP 或 jieba-analysis（實際用 jieba-analysis）。**一定要加自訂詞典**，否則「塔托巴組合」、「鴻上集團」這類專有名詞會被切錯。
    - 替代方案：不斷詞，改用 **n-gram 搭配 `HashMap` 計數**，更貼近資料結構課的內容。
 2. **過濾停用詞**：「的」、「是」、「劇中」等，詞表放在 `data/stopwords.txt`。
 3. **找出相關詞**：自己實作詞頻、TF-IDF、共現次數，用 `HashMap` 計數、`PriorityQueue` 取 Top-K。
@@ -366,7 +373,7 @@ public interface SearchProvider {
 
 **避免偏題：** 例如「假面騎士W」常和 OOO 一起出現在劇場版中，可能把結果帶往別的作品。要設定相關度門檻，並限制迭代次數。
 
-**2026-11-05 修正（已實作）：** 擴充改從段落摘要（見 4.5）挑出的段落找詞；關鍵字表所有寫法加入 jieba 詞典（「假面騎士」不再被切開）；DF 改用所有爬到的網頁計算，壓低「使用」「發出」這類泛用詞；剔除碎片、標點、日文助詞碎片與 `data/expansion-excludes.txt` 中的其他作品與泛用詞；權重 = 1 + 1.5 × 相關度；前 2 個新擴充詞加上「假面騎士OOO」再搜尋並重新排名，最多 2 輪（由 `engine/RealSearchEngine` 控制）。搜尋「貓咪」時擴充出「外科、貪吃、進化、天才、斬碎」與「暹罗、シャム、暹羅貓、压力、シャムネコ」（第 3、13 集的貓 Yummy）。限制：搜尋「核心硬幣」只擴充出泛用詞「聲稱」，下一步改用 Proposal 2.1 節的專屬程度篩選。執行：`cli/Stage4Main`，結果在 `data/results/stage4-results.csv`。
+**2026-11-05 修正（已實作）：** 擴充改從段落摘要（見 4.5）挑出的段落找詞；關鍵字表所有寫法加入 jieba 詞典（「假面騎士」不再被切開）；DF 改用所有爬到的網頁計算，壓低「使用」「發出」這類泛用詞；剔除碎片、標點、日文助詞碎片與 `data/expansion-excludes.txt` 中的其他作品與泛用詞；權重 = 1 + 1.5 × 相關度；前 2 個新擴充詞加上「假面騎士OOO」再搜尋並重新排名，最多 2 輪（由 `engine/RealSearchEngine` 控制）。搜尋「貓咪」時擴充出「外科、貪吃、進化、天才、斬碎」與「暹罗、シャム、暹羅貓、压力、シャムネコ」（第 3、13 集的貓 Yummy）。當時的限制：搜尋「核心硬幣」只擴充出泛用詞「聲稱」。12/10 已加入專屬程度篩選（`data/background-terms.tsv`），找不到夠好的詞就不擴充；2026-12-14 搜尋「貓咪」的擴充詞是「外科、シャム」（第 13 集的標題）。執行：`cli/Stage4Main`，結果在 `data/results/stage4-results.csv`。
 
 ### 4.5 Stage 5（90%+）：上線
 
@@ -375,12 +382,13 @@ public interface SearchProvider {
 | **負責人** | 劉又綺、鄭年芮（程式組完成後支援） |
 | **期限** | 11/19 |
 | **主要 package** | `web/`、`src/main/resources/static/` |
+| **狀態** | ✅ 已完成（網站 PR #3，2026-12-10；2026-12-13 公開於 https://ooo-search.com），報告見 [stage5-report.md](notes/stage-reports/stage5-report.md) 與 12/10、12/13、12/14 各報告 |
 
 **做法：**
 
 - 用 **Spring Boot** 建後端，架構與 HW4 Bonus 的 BMI 專案相同（controller／service）。
 - Controller 只呼叫 `engine/` 的 `SearchEngine`，不直接碰底層的類別。
-- 網站名稱暫定「OOO 資料搜尋器」。
+- 網站名稱「OOO 資料搜尋器」。
 
 **頁面功能：**
 
@@ -389,6 +397,8 @@ public interface SearchProvider {
 - 顯示排名、分數、各關鍵字次數
 - 可展開的網站樹狀結構
 - 「系統自動擴充的關鍵字」區塊
+
+**後來加上的功能（12/10–12/14）：** 多人排隊與合併相同查詢、LRU 結果快取、搜尋中可以取消、時間上限 30 秒／1 分鐘、1–5 顆星相關度、等待時播變身影片與進度、成功時播必殺技影片、失敗時播動畫並說明原因、攔截惡意與無意義的輸入、任意詞接回 OOO（分類樹、聯想詞）、中英文介面切換。詳見 [12/10](notes/stage-reports/2026-12-10-report.md)、[12/13](notes/stage-reports/2026-12-13-report.md)、[12/14](notes/stage-reports/2026-12-14-web-report.md) 各報告。
 
 **為什麼相關：段落摘要、標籤與圖片（2026-11-05 已實作）**
 
@@ -407,7 +417,7 @@ public interface SearchProvider {
 | 步驟 | 做法 | 類別（`snippet/`，程式組負責） |
 |---|---|---|
 | 1. 切段落 | 以表格列、清單項目、段落為單位；用 **Stack** 記錄所在的章節標題路徑與錨點 | `PassageExtractor` |
-| 2. 段落計分 | 段落必須含查詢詞；分數 `P_q(t) = (0.1 + ln(1 + q(t))) × (1 + Σ w(k) × c(k, t))`；用 **PriorityQueue** 從整棵網站樹取前 3 段，相同內容只留一段，「熊貓」這類誤中用排除詞濾掉 | `PassageRanker` |
+| 2. 段落計分 | 段落必須含查詢詞；分數 `P_q(t) = (0.1 + ln(1 + q(t)) × cov(t)) × (1 + Σ w(k) × c(k, t))`（cov：多個查詢詞時段落提到的比例）；用 **PriorityQueue** 從整棵網站樹取前 3 段，相同內容只留一段，「熊貓」這類誤中用排除詞濾掉 | `PassageRanker` |
 | 3. 標籤 | 段落中出現的 OOO 關鍵字，加上章節標題；各組合（塔托巴、獅虎豹…）要加進 `data/concepts.txt` | `PassageRanker` |
 | 4. 圖片 | 依序：同段落／同章節的圖片（略過小於 100px 的圖示）→ 用關鍵字表的英文寫法查 Kamen Rider Wiki（Fandom）的代表圖（例如 Kazari）→ Fandom 檔案搜尋；都沒有就不顯示 | `ImageFinder` |
 
@@ -417,7 +427,7 @@ public interface SearchProvider {
 - Stage 5 負責顯示：查詢詞與 OOO 關鍵字以螢光標示，旁邊列出標籤與圖片。
 - 完整說明見 Proposal 2.5 節。
 
-**部署（免費）：** Render 免費方案（閒置會休眠，第一次開啟較慢），或本機執行加 Cloudflare Tunnel。
+**部署（免費）：** 原本考慮 Render 免費方案或本機加 Cloudflare Tunnel，實際採用後者：2026-12-13 起公開於 https://ooo-search.com（步驟見[第 7 節](#對外公開httpsooo-searchcom2026-12-13)）。
 
 **Demo 保險：** 網頁快取（`data/cache/`）讓系統在網路或來源網站出問題時，仍能用快取資料正常展示。
 
@@ -428,6 +438,7 @@ public interface SearchProvider {
 | **負責人** | 劉又綺、鄭年芮 |
 | **期限** | 11/26 |
 | **主要位置** | `llm/`（`PromptBuilder`）、`evaluation/` |
+| **狀態** | 🟡 大致完成：ChatGPT、Gemini 各 30 筆回答已評分（2026-12-10～12-11）；DeepSeek 未測；評分由 AI 輔助，尚未經第二位組員複核。報告見 [stage6-report.md](notes/stage-reports/stage6-report.md) |
 
 **做法：**
 
@@ -442,6 +453,17 @@ public interface SearchProvider {
 **不花錢的方式：** 在已訂閱的網頁介面手動提問。若需要自動化，使用 Gemini API 的免費額度。
 
 **預期結論：** 純 LLM 在細節上常出錯，加上我們的檢索結果後準確度提升。
+
+**實際結果（15 題，`evaluation/scoring-sheet.csv`）：**
+
+| 模型・問法 | 正確性 0–2 | 附來源 0–1 | 譯名 0–1 | 總分 0–4 |
+|---|---|---|---|---|
+| ChatGPT 直接問 | 2.00 | 0.00 | 1.00 | 3.00 |
+| ChatGPT＋我們的檢索 | 1.07 | 1.00 | 0.87 | 2.93 |
+| Gemini 直接問 | 2.00 | 0.00 | 1.00 | 3.00 |
+| Gemini＋我們的檢索 | 1.20 | 1.00 | 0.87 | 3.07 |
+
+和預期不同：直接問就答對了，但沒有附來源；附上檢索結果後每題都有出處，但段落被截斷或沒命中重點，正確性反而下降。結論是 LLM 擅長回答，我們擅長提供可查證的證據。評分由 AI 輔助、尚未經第二位組員複核；DeepSeek 未測。
 
 ### 4.7 Stage 與 package 對照
 
@@ -460,7 +482,7 @@ public interface SearchProvider {
 | 作業 | 學到的內容 | 用在哪裡 | 延伸 |
 |---|---|---|---|
 | HW2 繼承、泛型、例外處理 | interface、`try-catch` | Stage 3 的 `SearchProvider` 介面與多種實作；網路錯誤統一處理 | 多個來源合併並去除重複 |
-| HW3 WordCounter、Boyer-Moore | 字串搜尋 | Stage 1 計算關鍵字次數 | Aho-Corasick 多關鍵字比對，並比較效能 |
+| HW3 WordCounter、Boyer-Moore | 字串搜尋 | Stage 1 計算關鍵字次數；攔截攻擊字串 | Aho-Corasick 多關鍵字比對（未完成） |
 | HW4 KeywordList、Maven、Spring Boot | 有序串列、`Σ(count × weight)`、MVC | Stage 1 計分；Stage 5 網站 | 標題加權、長度正規化（2026-12-14 完成） |
 | HW5 Stack 檢查 HTML 標籤 | Stack | Stage 1、2 抽取正文 | 用 Stack 跳過 `<script>`、`<style>`、`<nav>` |
 | HW6 WebTree、後序走訪 | 樹、後序走訪 | Stage 2 核心 | BFS 自動建樹、`HashSet` 記錄已造訪網址、深度衰減 |
@@ -545,6 +567,8 @@ web → engine → semantic → snippet → search → tree → scoring → fetc
 4. 要修改別人負責的 package，**先跟負責人說**。
 5. 開始工作前先 `git pull`，減少衝突。
 
+> **實際情況：** Stage 2–5 依這個流程用 PR 合併（PR #1、#2、#3、#5、#7；PR #4、#6 沒有合併）。12 月收尾階段的修改多直接提交到 `main`，提交前都先跑完全部測試。
+
 ### 5.4 共用資料
 
 - 關鍵字、同義詞、種子網址、停用詞都放在 `data/` 的文字檔，**不要寫死在程式裡**。
@@ -578,56 +602,63 @@ web → engine → semantic → snippet → search → tree → scoring → fetc
 
 ```
 dsa-final-project-group16/
-├── pom.xml                      # Maven 設定（目前：Jsoup、Spring Boot、JUnit；HanLP、Selenium 由 Stage 3、4 加入）
+├── pom.xml                      # Maven 設定：Spring Boot、Jsoup、jieba-analysis、Gson、Jackson、Selenium、JUnit
 ├── mvnw, mvnw.cmd, .mvn/        # Maven Wrapper，不用另外安裝 Maven
 ├── README.md                    # 本文件
+├── start-tunnel.ps1             # 開 Cloudflare Tunnel（ooo-search.com，見第 7 節）
+├── warm-up-site.ps1             # Demo 前預熱網站的搜尋結果（見第 7 節）
 ├── .gitignore
 ├── .gitattributes               # 固定 mvnw／mvnw.cmd 的換行格式
 │
 ├── docs/                        # 要繳交的文件
-│   ├── proposal/
+│   ├── proposal/                # Proposal（md、docx、pdf）
 │   ├── diagrams/                # Class Diagram（class-diagram.md）、搜尋流程圖
 │   ├── images/                  # README 用圖片
-│   └── presentation/            # PPT
+│   └── presentation/            # 簡報產生器 build_deck.py、期末報告準備手冊.pdf、截圖（.pptx 不進 git）
 │
 ├── notes/                       # 會議紀錄、討論
-│   └── stage-reports/           # 各 Stage 完成後的報告（見 5.5）
+│   └── stage-reports/           # 各 Stage 與 12 月各次修改的報告（見 5.5）
 │
 ├── data/                        # 非程式的資料，大家共用
 │   ├── concepts.txt             # 概念表（人工）：關鍵字與其他寫法
 │   ├── keywords.txt             # 關鍵字表（程式產生）：權重 | 關鍵字 | 其他寫法
 │   ├── keyword-candidates/      # 候選關鍵字清單與權重計算明細（KeywordSeedAnalyzer 產生）
-│   ├── stage1-urls.txt          # Stage 1 測試網址
-│   ├── results/                 # 各 Stage 的執行結果（CSV）
-│   ├── seed-urls.txt            # Stage 2 的根網址、Stage 3 的備案
-│   ├── stopwords.txt            # Stage 4 停用詞
+│   ├── query-synonyms.txt       # 查詢詞的其他寫法（貓咪｜貓、猫、ネコ…）
+│   ├── stage1-urls.txt          # Stage 1 測試網址（stage2-urls.txt、seed-urls.txt 是 Stage 2 的根網址）
+│   ├── stopwords.txt            # Stage 4 停用詞（另有 expansion-excludes.txt、background-terms.tsv）
+│   ├── demo-queries.txt         # Demo 前預熱的查詢
 │   ├── google_results.json      # Selenium 抓到的 Google 對照組
+│   ├── results/                 # 各 Stage 的執行結果（CSV）
 │   └── cache/                   # 網頁快取（不上傳 Git）
 │
-├── evaluation/                  # Stage 6：問題集、LLM 回答、評分表
+├── evaluation/                  # Stage 6 問題集、prompt、評分表；NDCG@10 盲評資料與結果
 │
 └── src/
     ├── main/java/com/group16/ooosearch/
-    │   ├── model/       Keyword, KeywordList, WebPage, PageResult
-    │   ├── fetch/       PageFetcher, PageCache, TextExtractor, MediaWikiClient
-    │   ├── scoring/     PageScorer, FakePageScorer, KeywordPageScorer, WordCounter, SynonymTable, TextNormalizer
-    │   ├── tree/        WebNode, WebTree, SiteResult, SiteRanker, FakeSiteRanker,
-    │   │                SiteCrawler, LinkFilter
-    │   ├── search/      SearchProvider, FakeSearchProvider, DuckDuckGoProvider, MediaWikiProvider,
-    │   │                CachedGoogleProvider, SearchAggregator, GoogleResultCollector
-    │   ├── semantic/    KeywordExpander, FakeKeywordExpander, Tokenizer, TfIdfAnalyzer
+    │   ├── model/       Keyword, KeywordList, WebPage, PageResult, Passage, SourceQuality
+    │   ├── fetch/       PageFetcher, PageCache, TextExtractor, MediaWikiClient, UrlCanonicalizer
+    │   ├── scoring/     PageScorer, KeywordPageScorer, QueryAwarePageScorer, WordCounter, BoyerMoore,
+    │   │                SynonymTable, TextNormalizer
+    │   ├── tree/        WebNode, WebTree, SiteResult, SiteRanker, RealSiteRanker, SiteCrawler, LinkFilter
+    │   ├── search/      SearchProvider, DuckDuckGoProvider, MediaWikiProvider, CachedGoogleProvider,
+    │   │                SearchAggregator, CandidateFinder, GoogleScraper（離線 Selenium）,
+    │   │                QueryScope, InputGuard, QueryBridge, QuestionParser, TaxonBridge,
+    │   │                RelatedTerms, SpellingSuggester, QueryTranslator, WikidataTranslator
+    │   ├── semantic/    KeywordExpander, SemanticKeywordExpander, Tokenizer, TfIdfAnalyzer, BackgroundTerms
     │   ├── snippet/     PassageExtractor, PassageRanker, ImageFinder（段落摘要與圖片）
-    │   ├── engine/      SearchEngine, SearchResponse, FakeSearchEngine, RealSearchEngine（串起所有 Stage 的總入口）
-    │   ├── web/         OooSearchApplication, controller/, service/
+    │   ├── engine/      SearchEngine, SearchResponse, RealSearchEngine（串起所有 Stage 的總入口）
+    │   ├── web/         OooSearchApplication, MediaConfig, controller/, service/, dto/
     │   ├── llm/         PromptBuilder
-    │   └── cli/         Stage1Main, Stage2Main, Stage3Main, Stage4Main,
-    │                    KeywordSeedAnalyzer, ConceptWeightCalculator（離線工具）
+    │   └── cli/         Stage1Main–Stage4Main, Stage6Main, SearchMain, WarmUpMain, NdcgEvaluator,
+    │                    KeywordSeedAnalyzer, ScoringCompare 等離線工具
+    │   （各介面的 Fake 假實作都保留，見 5.1）
     │
     ├── main/resources/
     │   ├── application.properties
-    │   └── static/      index.html, CSS, JS（Stage 5 前端）
+    │   ├── static/      index.html、CSS、JS（前端；i18n.js 中英文切換、cutscene.js 影片）
+    │   └── music/、henshin/、super-kick/、bomb/、logo/   # 影音素材（不進 git，見第 7 節）
     │
-    └── test/java/com/group16/ooosearch/   # 測試，結構與 main 對應
+    └── test/java/com/group16/ooosearch/   # JUnit 測試，結構與 main 對應
 ```
 
 ### 各 package 說明
@@ -638,28 +669,24 @@ dsa-final-project-group16/
 | `fetch/` | 抓網頁、快取、抽取正文（用 Stack 跳過非正文區塊） |
 | `scoring/` | 文字正規化、同義詞表、關鍵字計數（長的寫法優先）、單頁計分 |
 | `tree/` | BFS 爬取子頁面、連結過濾、建樹、後序走訪計分、網站排名 |
-| `search/` | 各種搜尋來源與合併；`GoogleResultCollector` 是離線執行的 Selenium 程式 |
+| `search/` | 各種搜尋來源與合併；查詢理解（攔截攻擊與亂打、emoji 與集數轉換、問句拆詞、錯字建議、Wikidata 翻譯與分類樹）；`GoogleScraper` 是離線執行的 Selenium 程式 |
 | `semantic/` | 斷詞、TF-IDF、共現分析、關鍵字擴充 |
 | `snippet/` | 從網站樹的網頁切出段落（Stack 記錄章節路徑）、挑出和查詢詞與 OOO 都相關的前 3 段（PriorityQueue）、標籤與圖片 |
 | `engine/` | 把 Stage 1–4 串成一次完整的搜尋，Stage 5 只透過它呼叫 |
-| `web/` | Spring Boot 的進入點、controller、service |
+| `web/` | Spring Boot 的進入點、controller、service（排隊、合併相同查詢、LRU 結果快取、取消）、影音素材設定（`MediaConfig`） |
 | `llm/` | 把檢索結果組成 prompt |
 | `cli/` | 每個 Stage 各自的命令列 Demo，方便單獨展示與測試 |
 
 ### `.gitignore`
 
-```gitignore
-target/
-data/cache/
-*.class
-.idea/
-.vscode/
-*.iml
-.env
-notes/homeworks/
-```
+主要內容（完整見 [.gitignore](.gitignore)）：
 
-> `notes/homeworks/` 是個人作業，含有學號、`.class` 與 `.zip` 檔，**不要上傳到組別的 repo**。需要參考課堂範例時，只放題目說明的 `.md` 檔即可。
+- 建置輸出與 IDE：`target/`、`*.class`、`.idea/`、`.vscode/`、`*.iml`
+- 網頁快取：`data/cache/`（每個人自己重建）
+- 機密：`.env`（Cloudflare Tunnel 的 token）
+- 版權不屬於本組的素材：`src/main/resources/` 下的 `music/`、`henshin/`、`super-kick/`、`bomb/`、`logo/`，`static/finisher-media/`，素材打包檔 `ooo-media-resources.zip`，以及內含影片的簡報 `docs/presentation/*.pptx` 與 `docs/presentation/build/`
+
+> `notes/homeworks/` 原本打算不上傳（個人作業，檔名含學號），但 `.gitignore` 裡這一行目前是註解掉的，所以已經在 repo 裡（課堂作業的參考檔）。
 
 ---
 
@@ -669,7 +696,7 @@ notes/homeworks/
 
 - **JDK 21 以上**（`pom.xml` 設定 `java.version` 為 21）
 - **不需要安裝 Maven**：專案內附 Maven Wrapper（`mvnw`、`mvnw.cmd`），第一次執行時會自動下載 Maven 與所有套件，需要網路
-- Google Chrome（只有執行 `GoogleResultCollector` 時才需要）
+- Google Chrome（只有執行離線的 `GoogleScraper` 時才需要）
 
 ### 常用指令
 
@@ -777,13 +804,15 @@ notes/homeworks/
 
 - 事先用 Demo 要用的關鍵字跑一次，讓快取裡有完整資料。
 - 網路或來源網站出問題時，系統改用快取資料展示。
-- Render 免費方案閒置後會休眠，Demo 前先開一次網站把它喚醒。
+- 網站跑在 Demo 電腦上：接電源、關閉睡眠，開網站、開通道、跑 `warm-up-site.ps1` 預熱（步驟見第 7 節，檢查清單見報告準備手冊第 8 章）；萬一通道連不上，直接投影 `http://localhost:8080`。
+- Demo 結束後到 Cloudflare 後台輪換通道 token（`.env` 有給過組員）。
 
 ### 8.4 時程與分工
 
 - Stage 2 只有 5 天（10/22 → 10/27），可以直接從 HW6 的程式改起。
 - Stage 3 要等 Stage 2，而工作組 11/1 前還要寫 Proposal。`SearchProvider` 介面與 `FakeSiteRanker` 已在 Stage 0 完成，工作組可以先用假資料開發，不必等 Stage 2。
 - Stage 3、5、6 和 PPT 集中在同兩位組員身上。**程式組在 Stage 4 完成後（11/12）支援 Stage 5**，PPT 與上台報告也要盡早指定負責人。
+- **結果：** 前四個 Stage 都比期限早完成；Stage 5、6 延到 12 月，由全組一起完成；簡報初稿由温亮達製作，上台分五段（見第 3 節）。
 
 ### 8.5 使用 AI 工具
 
@@ -799,13 +828,11 @@ notes/homeworks/
 
 | 負責人 | 要看的 TODO |
 |---|---|
-| 温亮達 | [model](src/main/java/com/group16/ooosearch/model/TODO.md)、[fetch](src/main/java/com/group16/ooosearch/fetch/TODO.md)、[scoring](src/main/java/com/group16/ooosearch/scoring/TODO.md)、[engine](src/main/java/com/group16/ooosearch/engine/TODO.md)、[diagrams](docs/diagrams/TODO.md) |
+| 温亮達 | [model](src/main/java/com/group16/ooosearch/model/TODO.md)、[fetch](src/main/java/com/group16/ooosearch/fetch/TODO.md)、[scoring](src/main/java/com/group16/ooosearch/scoring/TODO.md)、[engine](src/main/java/com/group16/ooosearch/engine/TODO.md)、[snippet](src/main/java/com/group16/ooosearch/snippet/TODO.md)（段落摘要與圖片）、[diagrams](docs/diagrams/TODO.md)、[presentation](docs/presentation/TODO.md) |
 | 廖若羽 | [tree](src/main/java/com/group16/ooosearch/tree/TODO.md)、[search](src/main/java/com/group16/ooosearch/search/TODO.md)（`SearchProvider` 介面） |
 | 蔡妙青 | [semantic](src/main/java/com/group16/ooosearch/semantic/TODO.md) |
 | 劉又綺、鄭年芮 | [proposal](docs/proposal/TODO.md)、[search](src/main/java/com/group16/ooosearch/search/TODO.md)、[web](src/main/java/com/group16/ooosearch/web/TODO.md)、[resources](src/main/resources/TODO.md)、[llm](src/main/java/com/group16/ooosearch/llm/TODO.md)、[evaluation](evaluation/TODO.md) |
 | 所有人 | [cli](src/main/java/com/group16/ooosearch/cli/TODO.md)、[data](data/TODO.md)、[test](src/test/java/com/group16/ooosearch/TODO.md) |
-| 程式組（待指定） | [snippet](src/main/java/com/group16/ooosearch/snippet/TODO.md)（段落摘要與圖片） |
-| 尚未分配 | [presentation](docs/presentation/TODO.md) |
 
 根目錄的 `pom.xml` 與 Maven Wrapper（`mvnw`、`mvnw.cmd`）已在 Stage 0 建立。
 
@@ -826,22 +853,23 @@ notes/homeworks/
 - [x] 段落摘要與圖片：結果頁說明「為什麼相關」（2026-11-05）
 - [x] Stage 5：網站上線（網站 PR #3；2026-12-13 透過 Cloudflare Tunnel 公開於 https://ooo-search.com）
 - [x] 計分改良：長度正規化＋標題加權（2026-12-14，[報告](notes/stage-reports/2026-12-14-scoring-report.md)）
-- [ ] Stage 6：與 LLM 比較
-- [x] PPT 完稿（2026-12-14 改成 PPTX：17 頁＋3 頁附錄，由 `docs/presentation/build_deck.py` 產生，可上傳 Google Slides，見 [docs/presentation/](docs/presentation/TODO.md)）
+- [x] Stage 6：與 LLM 比較（ChatGPT、Gemini 各 30 筆已評分，2026-12-11；DeepSeek 未測，評分待第二位組員複核）
+- [x] PPT 完稿（2026-12-14：由 `docs/presentation/build_deck.py` 產生 PPTX 初稿，上傳 Google Slides 後修改成英文最終版，見 [docs/presentation/](docs/presentation/TODO.md)）
+- [x] 報告準備手冊（2026-12-15，[期末報告準備手冊.pdf](docs/presentation/期末報告準備手冊.pdf)：專案總覽、各段重點、英文講稿與中文對照、Demo 流程）
 - [ ] 最終 Demo（12/17）
-- [ ] 指定 PPT 與上台報告的負責人
+- [ ] 上台分工：温亮達負責 01 主題與動機、06 分工與時程與 Demo；Part A–D 待其他四位組員認領
 
-### 目前狀態（2026-12-14）
+### 目前狀態（2026-12-15）
 
 | Stage | 負責人 | 期限 | 狀態 | 報告 |
 |---|---|---|---|---|
 | 0、1 | 温亮達 | 10/22 | 已完成（10/20） | [stage0](notes/stage-reports/stage0-report.md)、[stage1](notes/stage-reports/stage1-report.md) |
 | 2 | 廖若羽 | 10/27 | 已完成（10/31 修正） | [stage2](notes/stage-reports/stage2-report.md) |
-| 3 | 劉又綺、鄭年芮 | 11/01 | 已完成（10/31 修正；12/10 補 NDCG 工具；12/13 完成盲評：NDCG@10 平均 0.840 對 Google 0.515，評分者為 AI，見報告第 9 節） | [stage3](notes/stage-reports/stage3-report.md) |
+| 3 | 劉又綺、鄭年芮 | 11/01 | 已完成（10/31 修正；12/10 補 NDCG 工具；12/13 完成盲評；12/14 改用新計分公式後 NDCG@10 平均 0.828 對 Google 0.510，5 題全贏，評分者為 AI，見報告第 9 節） | [stage3](notes/stage-reports/stage3-report.md) |
 | 4 | 蔡妙青 | 11/12 | 已完成（12/10 加入專屬程度篩選） | [stage4](notes/stage-reports/stage4-report.md) |
 | 正式版 SearchEngine、段落摘要與圖片 | 温亮達 | 11/16 | 已完成（11/05） | Proposal 2.4、2.5 節 |
 | 5 | 劉又綺、鄭年芮 | 11/19 | 網站完成（PR #3）；12/13 透過 Cloudflare Tunnel 公開於 https://ooo-search.com（見 [第 7 節](#對外公開httpsooo-searchcom2026-12-13)） | [stage5](notes/stage-reports/stage5-report.md) |
-| 6 | 劉又綺、鄭年芮 | 11/26 | 進行中（PR #4 草稿：ChatGPT 30/90 筆已評，Gemini、DeepSeek 待取得） | [stage6](notes/stage-reports/stage6-report.md) |
+| 6 | 劉又綺、鄭年芮 | 11/26 | 大致完成（ChatGPT、Gemini 各 30 筆回答已評分，12/10–12/11；DeepSeek 未測；評分待第二位組員複核） | [stage6](notes/stage-reports/stage6-report.md) |
 | 任意輸入強化、UI 改版、必殺技、惡意與無關輸入的攔截與橋接、搜不到時改找聯想詞 | — | — | 已完成（12/10） | [2026-12-10-report](notes/stage-reports/2026-12-10-report.md) |
 | 背景音樂、搜尋動畫影片、進度側欄、logo 與組合圖卡（素材不進 git） | 温亮達 | — | 已完成（12/10） | [2026-12-10-media-report](notes/stage-reports/2026-12-10-media-report.md) |
 | 關閉 PR #6（星星相關度搬到 main）、NDCG@10 盲評、網站上線 https://ooo-search.com、素材打包到雲端硬碟 | 温亮達 | — | 已完成（12/13） | [2026-12-13-report](notes/stage-reports/2026-12-13-report.md) |
@@ -850,14 +878,18 @@ notes/homeworks/
 | 計分改良：長度正規化＋標題加權；Stage 1–4 結果、NDCG@10、簡報重新產生 | 温亮達 | — | 已完成（12/14） | [2026-12-14-scoring-report](notes/stage-reports/2026-12-14-scoring-report.md) |
 | Demo 多人使用：時間上限最多 1 分鐘（伺服器也限制）、聯想詞重搜只重搜 1 個詞；必殺技影片洗牌輪播（三支都播過才重洗）；CSS／JS 加版本號避免手機用舊檔；右上角中英文切換（只翻介面，伺服器的進度與說明維持中文，`static/i18n.js`） | 温亮達 | — | 已完成（12/14） | [2026-12-14-web-report](notes/stage-reports/2026-12-14-web-report.md) |
 | 期末簡報改成 PPTX（範例「貓咪」、可上傳 Google Slides）；網站預熱腳本 `warm-up-site.ps1`；必殺技影片整段播完（預載＋放寬卡住判斷）；亂打偵測加「罕見相鄰兩字母」規則 | 温亮達 | — | 已完成（12/14） | [2026-12-14-wrapup-report](notes/stage-reports/2026-12-14-wrapup-report.md) |
+| 報告準備手冊：專案總覽、Part A–D 重點與可能被問的問題、英文講稿與中文對照、Demo 流程 | 温亮達 | — | 已完成（12/15） | [期末報告準備手冊.pdf](docs/presentation/期末報告準備手冊.pdf) |
 
 全部 418 個測試通過（`./mvnw test`，2026-12-14），其中 230 個是「隨便輸入」測試（`RobustQueryTest`）。
 
 **待處理：**
 
-- **部署**：已改用本機加 Cloudflare Tunnel（2026-12-13，https://ooo-search.com，步驟見第 7 節）。Demo 前要預熱快取並在教室網路試一次。
-- **Stage 6**：補 Gemini、DeepSeek 各 30 筆回答並評分，第二位組員複核 ChatGPT 評分；Q01、Q03 現在已有段落（12/10 修正），Prompt 需要重新產生。
+- **Demo（12/17）**：Demo 電腦開網站、開通道、跑 `warm-up-site.ps1`，並在教室網路試一次（第 7 節、報告準備手冊第 8 章）；結束後到 Cloudflare 後台輪換通道 token。
+- **上台分工**：Part A–D 待組員認領；各段重點與講稿見[報告準備手冊](docs/presentation/期末報告準備手冊.pdf)。
+- **Stage 6**：DeepSeek 未測（擬沿用 ChatGPT、Gemini 的結果，待組員確認）；評分待第二位組員複核。
 - **NDCG@10 盲評**：已由兩個 AI 評分代理完成（2026-12-13，見 [stage3 報告第 9 節](notes/stage-reports/stage3-report.md)）；2026-12-14 改用新計分公式後重新計算：我們 0.828、Google 0.510，5 個查詢全贏（[計分改良報告](notes/stage-reports/2026-12-14-scoring-report.md)）。組員可複核：改 `evaluation/ndcg-rating-sheet.csv` 的分數後重新執行 `score`。
-- **PPT 與上台報告**：簡報已重做（[docs/presentation/](docs/presentation/)，Stage 6 只放 ChatGPT、Gemini）；上台報告尚未指定負責人。
-- **段落圖片的限制**：標籤為「核心硬幣」的段落都拿到同一張代表圖；標籤必須有英文寫法才查得到 Fandom 圖。
+- **已知限制**：
+  - 標籤為「核心硬幣」的段落都拿到同一張代表圖；標籤必須有英文寫法才查得到 Fandom 圖。
+  - 亂打偵測會誤判 kowalczyk 這類罕見拼法。
+  - Aho-Corasick 多關鍵字比對沒有做。
 - **計分改良**：長度正規化＋標題加權已完成（2026-12-14）；Proposal 2.6 的對數詞頻 × 涵蓋度沒有採用（長度正規化已處理長頁面占便宜的問題）。
