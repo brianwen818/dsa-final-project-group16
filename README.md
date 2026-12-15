@@ -684,9 +684,10 @@ dsa-final-project-group16/
 - 建置輸出與 IDE：`target/`、`*.class`、`.idea/`、`.vscode/`、`*.iml`
 - 網頁快取：`data/cache/`（每個人自己重建）
 - 機密：`.env`（Cloudflare Tunnel 的 token）
+- 個人作業：`notes/homeworks/`（檔名含學號）
 - 版權不屬於本組的素材：`src/main/resources/` 下的 `music/`、`henshin/`、`super-kick/`、`bomb/`、`logo/`，`static/finisher-media/`，素材打包檔 `ooo-media-resources.zip`，以及內含影片的簡報 `docs/presentation/*.pptx` 與 `docs/presentation/build/`
 
-> `notes/homeworks/` 原本打算不上傳（個人作業，檔名含學號），但 `.gitignore` 裡這一行目前是註解掉的，所以已經在 repo 裡（課堂作業的參考檔）。
+> `notes/homeworks/` 是個人作業（檔名含學號），列在 `.gitignore`，只留在自己的電腦。2026-12-15 起不再由 git 追蹤（之前的提交歷史裡仍有這些檔案）。
 
 ---
 
@@ -723,7 +724,7 @@ dsa-final-project-group16/
 
 背景音樂、變身／必殺技／爆炸影片、標題 logo 與組合卡片圖的版權屬於東映等權利人，所以列在 `.gitignore`，`git clone` 下來時這些資料夾是空的。素材打包放在 Google 雲端硬碟：
 
-**下載：[final-project-media-resources](https://drive.google.com/drive/folders/1PHwnVeRm0UUEcPV6wV8P260RovBqiQmQ?usp=sharing)**（`ooo-media-resources.zip`，約 154 MB）。只供本組課堂 Demo 使用，請勿再散布。
+**下載：[ooo-media-resources.zip](https://drive.google.com/file/d/1sqFo2dCoRTJIl_o_ZSQ2exvHF4LNSp4g/view?usp=sharing)**（約 154 MB）。只供本組課堂 Demo 使用，請勿再散布。
 
 | 資料夾（解壓後位置） | 內容 | 少了它時 |
 |---|---|---|

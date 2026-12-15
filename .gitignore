@@ -14,7 +14,7 @@ data/cache/
 .env
 
 # Personal homework (contains student IDs)
-# notes/homeworks/
+notes/homeworks/
 
 # 必殺技本機素材（組員自己放的影片片段、梗圖，版權不屬於本組，不上傳 GitHub）
 src/main/resources/static/finisher-media/*
