@@ -4,6 +4,8 @@ target/
 
 # Crawled page cache (rebuilt locally)
 data/cache/
+# 搜尋結果存檔（網站重開後讀回，見 web/service/ResultStore）
+data/result-cache/
 
 # IDE
 .idea/

@@ -758,13 +758,13 @@ dsa-final-project-group16/
 | 第一次：放 token | 在專案根目錄建立 `.env`，內容一行 `TUNNEL_TOKEN=<通道 token>`（`.env` 在 `.gitignore` 裡，不會進 git） |
 | 視窗 1：啟動網站 | `.\mvnw.cmd spring-boot:run` |
 | 視窗 2：開通道 | `powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1`（從 `.env` 讀 token，不會印在畫面上） |
-| 視窗 3：預熱網站 | `powershell -ExecutionPolicy Bypass -File .\warm-up-site.ps1`（透過網站依序搜尋首頁卡片與 `data/demo-queries.txt`，結果留在網站的記憶體快取，Demo 時點卡片馬上有結果；加 `-CardsOnly` 只搜首頁卡片。**每次重開網站都要再跑一次**） |
+| 視窗 3：預熱網站 | `powershell -ExecutionPolicy Bypass -File .\warm-up-site.ps1`（透過網站依序搜尋首頁卡片與 `data/demo-queries.txt`，Demo 時點卡片馬上有結果；加 `-CardsOnly` 只搜首頁卡片。**每次重開網站都要再跑一次，Demo 查詢才會在快取裡**。首頁卡片的結果另外存在 `data/result-cache/`，網站會自己讀回、超過 3 天自動重搜（2026-12-17）） |
 | 結束 | 兩個視窗各按 `Ctrl+C` |
 
 - **通道 token**（只放在本機 `.env`）在 Cloudflare 後台 → Zero Trust → 網路功能 → Tunnels → `ooo-search` 的「Tunnel 令牌」。拿到 token 的人就能讓 `ooo-search.com` 指向他的電腦，**不要貼到群組或放進 git**；外洩時在同一頁按「輪換 Token」。
 - **換電腦**：那台電腦要能跑網站（JDK 21 以上、`git clone`），並照上一節「網站素材」下載解壓素材，再複製快取 `data/cache/`（或先跑 `WarmUpMain` 預熱），在那台電腦建立自己的 `.env`，再執行上面兩個視窗。**兩台不要同時開通道**，Cloudflare 會把訪客隨機分給兩台。
 - 網址轉送設定（`ooo-search.com` → `http://localhost:8080`）存在 Cloudflare 後台的「路由」，不在電腦上。服務 URL 必須是 `http`，填成 `https` 會變成 502。
-- Demo 前：電腦接電源並關閉睡眠；網站啟動後跑 `warm-up-site.ps1`（`WarmUpMain` 只預熱網頁快取，網站重開後的記憶體快取要靠這支）；在教室的網路試一次。萬一通道開不起來，直接投影 `http://localhost:8080`。
+- Demo 前：電腦接電源並關閉睡眠；網站啟動後跑 `warm-up-site.ps1` 預熱 Demo 查詢（`WarmUpMain` 只預熱網頁快取）。首頁卡片的結果存在 `data/result-cache/`，重開網站會讀回，超過 3 天自動重搜；想讓卡片立刻重搜（例如改了計分方式），刪掉這個資料夾再重開網站。在教室的網路試一次。萬一通道開不起來，直接投影 `http://localhost:8080`。
 
 ### 預期輸出
 
@@ -880,9 +880,10 @@ dsa-final-project-group16/
 | Demo 多人使用：時間上限最多 1 分鐘（伺服器也限制）、聯想詞重搜只重搜 1 個詞；必殺技影片洗牌輪播（三支都播過才重洗）；CSS／JS 加版本號避免手機用舊檔；右上角中英文切換（只翻介面，伺服器的進度與說明維持中文，`static/i18n.js`） | 温亮達 | — | 已完成（12/14） | [2026-12-14-web-report](notes/stage-reports/2026-12-14-web-report.md) |
 | 期末簡報改成 PPTX（範例「貓咪」、可上傳 Google Slides）；網站預熱腳本 `warm-up-site.ps1`；必殺技影片整段播完（預載＋放寬卡住判斷）；亂打偵測加「罕見相鄰兩字母」規則 | 温亮達 | — | 已完成（12/14） | [2026-12-14-wrapup-report](notes/stage-reports/2026-12-14-wrapup-report.md) |
 | 報告準備手冊：專案總覽、Part A–D 重點與可能被問的問題、英文講稿與中文對照、Demo 流程 | 温亮達 | — | 已完成（12/15） | [期末報告準備手冊.pdf](docs/presentation/期末報告準備手冊.pdf) |
+| 首頁卡片的搜尋結果存到硬碟（`data/result-cache/`，`web/service/ResultStore`）：網站重開後讀回，超過 3 天自動在背景重搜；Demo 查詢仍用 `warm-up-site.ps1` 預熱 | 温亮達 | — | 已完成（12/17） | [2026-12-17-multilingual-report](notes/stage-reports/2026-12-17-multilingual-report.md) 第 6 節 |
 | 支援多語言輸入：中英文以外的查詢（韓文、俄文、日文假名…）先用 Wikidata 翻成中文再搜尋，翻不出來才說明；搜尋框旁加「輸入語言」選單（預設自動判斷，可指定日、韓、俄、法、德、西、英文） | 温亮達 | — | 已完成（12/17） | [2026-12-17-multilingual-report](notes/stage-reports/2026-12-17-multilingual-report.md) |
 
-全部 428 個測試通過（`./mvnw test`，2026-12-17），其中 230 個是「隨便輸入」測試（`RobustQueryTest`）。
+全部 434 個測試通過（`./mvnw test`，2026-12-17），其中 230 個是「隨便輸入」測試（`RobustQueryTest`）。
 
 **待處理：**
 

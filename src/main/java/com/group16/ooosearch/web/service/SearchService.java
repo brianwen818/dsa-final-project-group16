@@ -20,6 +20,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PreDestroy;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.*;
@@ -44,6 +47,11 @@ import java.util.concurrent.atomic.AtomicLong;
 public class SearchService {
     public static final int MAX_WAITING = 8;
     public static final int CACHE_SIZE = 100;
+    /**
+     * 首頁卡片的存檔多久算過期（2026-12-17）：網站啟動時，存檔超過這個時間（或還沒存過）的卡片會在背景重搜。
+     * 重搜完成前照常回傳舊的結果。
+     */
+    public static final Duration CARD_MAX_AGE = Duration.ofDays(3);
     private static final int PROGRESS_LINES = 6;
     /** 網頁最上方「最相關的回答」顯示幾段。 */
     private static final int BEST_ANSWERS = 3;
@@ -172,6 +180,14 @@ public class SearchService {
                     return size() > CACHE_SIZE;
                 }
             });
+    /** 首頁卡片搜尋結果的硬碟存檔（網站重開後讀回 responseCache）；測試用建構子預設為 null（不存檔）。 */
+    private final ResultStore store;
+    /** 首頁卡片的查詢（「試試看」與組合卡片，index.html 的 data-q），只有這些會存檔。 */
+    private final List<String> cardQueries;
+    private final Set<String> cardKeys = new HashSet<>();
+    private final Clock clock;
+    /** 啟動時背景重搜過期卡片的進度；沒有要重搜時是已完成的 future（測試用來等它結束）。 */
+    private volatile CompletableFuture<Void> cardRefresh = CompletableFuture.completedFuture(null);
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
@@ -183,15 +199,133 @@ public class SearchService {
 
     @Autowired
     public SearchService(@Value("${ooo.search.use-fake:false}") boolean useFake,
-                         @Value("${ooo.search.time-budget-seconds:60}") long timeBudgetSeconds) throws IOException {
+                         @Value("${ooo.search.time-budget-seconds:60}") long timeBudgetSeconds,
+                         @Value("${ooo.search.result-cache-dir:data/result-cache}") String resultCacheDir)
+            throws IOException {
         this.defaultBudget = Duration.ofSeconds(clampBudget((int) Math.min(Integer.MAX_VALUE, timeBudgetSeconds)));
         this.searchEngine = useFake ? new FakeSearchEngine()
                 : RealSearchEngine.createDefault().withTimeBudget(defaultBudget);
+        // 用假引擎開發前端時不讀寫存檔，免得假結果混進正式的存檔
+        this.store = useFake || resultCacheDir == null || resultCacheDir.isBlank() ? null
+                : new ResultStore(Path.of(resultCacheDir));
+        this.cardQueries = store == null ? List.of() : homepageCardQueries();
+        this.clock = Clock.systemDefaultZone();
+        cardQueries.forEach(q -> cardKeys.add(key(QueryScope.clean(q), null)));
+        loadStoredCards();
     }
 
     public SearchService(SearchEngine searchEngine) {
+        this(searchEngine, null, List.of(), Clock.systemDefaultZone());
+    }
+
+    /**
+     * 測試用：store 不為 null 時，cards 裡的查詢搜完會存檔；建立時讀回存檔，過期（{@link #CARD_MAX_AGE}）
+     * 或沒存過的卡片在背景重搜。clock 用來控制「現在幾點」。
+     */
+    public SearchService(SearchEngine searchEngine, ResultStore store, List<String> cards, Clock clock) {
         this.searchEngine = Objects.requireNonNull(searchEngine, "searchEngine must not be null");
         this.defaultBudget = null;
+        this.store = store;
+        this.cardQueries = store == null ? List.of() : List.copyOf(cards);
+        this.clock = clock;
+        cardQueries.forEach(q -> cardKeys.add(key(QueryScope.clean(q), null)));
+        loadStoredCards();
+    }
+
+    /** 首頁 index.html 裡所有 data-q（「試試看」與組合卡片）；讀不到時回傳空清單（只是不存檔）。 */
+    static List<String> homepageCardQueries() {
+        try (java.io.InputStream in = SearchService.class.getResourceAsStream("/static/index.html")) {
+            if (in == null) {
+                return List.of();
+            }
+            String html = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            Set<String> queries = new LinkedHashSet<>();
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("data-q=\"([^\"]+)\"").matcher(html);
+            while (m.find()) {
+                String q = m.group(1).replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<")
+                        .replace("&gt;", ">").replace("&amp;", "&").strip();
+                if (!q.isEmpty()) {
+                    queries.add(q);
+                }
+            }
+            return List.copyOf(queries);
+        } catch (IOException e) {
+            log.warn("讀不到首頁卡片清單：{}", e.toString());
+            return List.of();
+        }
+    }
+
+    /**
+     * 網站啟動時：讀回首頁卡片的存檔放進記憶體快取；不是卡片的舊存檔刪掉。
+     * 存檔超過 {@link #CARD_MAX_AGE}（或還沒存過）的卡片，在背景一張一張重搜（重搜完成前照常回傳舊結果）。
+     */
+    private void loadStoredCards() {
+        if (store == null || cardQueries.isEmpty()) {
+            return;
+        }
+        Map<String, ResultStore.Stored> stored = store.load(cardKeys::contains);
+        Instant now = clock.instant();
+        List<String> refresh = new ArrayList<>();
+        for (String query : cardQueries) {
+            ResultStore.Stored s = stored.get(key(QueryScope.clean(query), null));
+            if (s != null) {
+                responseCache.put(key(QueryScope.clean(query), null), s.response());
+            }
+            if (s == null || Duration.between(s.savedAt(), now).compareTo(CARD_MAX_AGE) > 0) {
+                refresh.add(query);
+            }
+        }
+        log.info("首頁卡片：讀回 {} 張存檔，{} 張過期或沒存過，背景重搜", stored.size(), refresh.size());
+        if (!refresh.isEmpty()) {
+            CompletableFuture<Void> done = new CompletableFuture<>();
+            cardRefresh = done;
+            Thread t = new Thread(() -> {
+                try {
+                    refresh.forEach(this::refreshCard);
+                } finally {
+                    done.complete(null);
+                }
+            }, "ooo-card-refresh");
+            t.setDaemon(true);
+            t.start();
+        }
+    }
+
+    /**
+     * 重搜一張卡片（不看記憶體快取，舊結果照常給使用者用）。一次只排一個，所以最多只佔排隊 1 個位置；
+     * 排隊滿了就等一下再試。這張卡片剛好有人在搜時，直接等那一次的結果。
+     */
+    private void refreshCard(String query) {
+        String clean = QueryScope.clean(query);
+        String key = key(clean, null);
+        for (int attempt = 0; attempt < 30; attempt++) {
+            try {
+                Job job = jobs.computeIfAbsent(key, k -> submit(k, clean, defaultBudget, null));
+                job.future.get(); // 搜完時 run() 會更新記憶體快取與存檔（時間到的部分結果不存，下次啟動再重搜）
+                return;
+            } catch (BusyException e) {
+                sleepQuietly(10_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (ExecutionException | CancellationException e) {
+                log.warn("重搜首頁卡片「{}」失敗：{}", clean, e.toString());
+                return;
+            }
+        }
+    }
+
+    private static void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** 測試用：等啟動時的背景重搜結束。 */
+    public CompletableFuture<Void> cardRefresh() {
+        return cardRefresh;
     }
 
     /** 把使用者指定的時間上限限制在 MIN_BUDGET_SECONDS～MAX_BUDGET_SECONDS 秒。 */
@@ -342,6 +476,9 @@ public class SearchService {
             SearchResponseDto dto = mapToDto(job.query, response, System.currentTimeMillis() - job.startedAt);
             if (!dto.partial()) {
                 responseCache.put(key, dto);
+                if (store != null && cardKeys.contains(key)) {
+                    store.save(key, dto); // 首頁卡片：網站重開後也還在（ResultStore）
+                }
             }
             job.future.complete(dto);
         } catch (CancellationException e) {
