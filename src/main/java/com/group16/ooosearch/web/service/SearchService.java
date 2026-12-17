@@ -86,12 +86,33 @@ public class SearchService {
 
     /** 前端每 2～3 秒問一次進度；超過這個時間沒再問的使用者視為已經離開，不再擋住取消。 */
     static final long WAITER_TIMEOUT_MILLIS = 15_000;
+    /**
+     * 網站「輸入語言」選單可選的語言（Wikidata 語言代碼，2026-12-17）。不在清單裡、auto、zh 都當作自動判斷（null）。
+     * 選了語言時，快取與合併相同查詢的 key 會帶上語言：同一個詞在不同語言可能是不同意思。
+     */
+    public static final java.util.Set<String> INPUT_LANGUAGES = java.util.Set.of("en", "ja", "ko", "ru", "fr", "de", "es");
+
+    /** 把網址參數換成引擎用的輸入語言；自動判斷時回傳 null。 */
+    public static String normalizeLanguage(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String lang = raw.strip().toLowerCase(Locale.ROOT);
+        return INPUT_LANGUAGES.contains(lang) ? lang : null;
+    }
+
+    private static String key(String query, String language) {
+        String key = query.toLowerCase(Locale.ROOT);
+        return language == null ? key : key + "\u0001" + language;
+    }
 
     private final class Job {
         final String query;
         final long seq;
         /** 這次搜尋的時間上限；null 表示用引擎原本的設定。 */
         final Duration budget;
+        /** 使用者選的輸入語言；null 表示自動判斷。 */
+        final String language;
         final CompletableFuture<SearchResponseDto> future = new CompletableFuture<>();
         final Deque<String> progress = new ConcurrentLinkedDeque<>();
         volatile long startedAt = 0;
@@ -112,10 +133,11 @@ public class SearchService {
             return false;
         }
 
-        Job(String query, long seq, Duration budget) {
+        Job(String query, long seq, Duration budget, String language) {
             this.query = query;
             this.seq = seq;
             this.budget = budget;
+            this.language = language;
         }
 
         void addProgress(String message) {
@@ -208,6 +230,13 @@ public class SearchService {
      * @throws CancelledException 等的這一次搜尋在等待中被取消
      */
     public Outcome searchOrWait(String rawQuery, Duration wait, Integer budgetSeconds, String clientId) {
+        return searchOrWait(rawQuery, wait, budgetSeconds, clientId, null);
+    }
+
+    /** 同上，language 是網站「輸入語言」選單的值（見 {@link #normalizeLanguage}；null 為自動判斷）。 */
+    public Outcome searchOrWait(String rawQuery, Duration wait, Integer budgetSeconds, String clientId,
+                                String language) {
+        String lang = normalizeLanguage(language);
         if (QueryScope.isTooLong(rawQuery)) {
             throw new TooLongException("查詢太長了，請縮短到 " + QueryScope.MAX_QUERY_LENGTH + " 個字以內");
         }
@@ -215,7 +244,7 @@ public class SearchService {
         if (query.isEmpty()) {
             throw new IllegalArgumentException("請輸入搜尋關鍵字");
         }
-        String key = query.toLowerCase(Locale.ROOT);
+        String key = key(query, lang);
 
         SearchResponseDto cached = responseCache.get(key);
         if (cached != null) {
@@ -223,7 +252,7 @@ public class SearchService {
         }
 
         Duration budget = budgetSeconds == null ? defaultBudget : Duration.ofSeconds(clampBudget(budgetSeconds));
-        Job job = jobs.computeIfAbsent(key, k -> submit(k, query, budget));
+        Job job = jobs.computeIfAbsent(key, k -> submit(k, query, budget, lang));
         if (clientId != null && !clientId.isBlank()) {
             job.waiters.put(clientId, System.currentTimeMillis());
         }
@@ -243,8 +272,8 @@ public class SearchService {
         }
     }
 
-    private Job submit(String key, String query, Duration budget) {
-        Job job = new Job(query, sequence.incrementAndGet(), budget);
+    private Job submit(String key, String query, Duration budget, String language) {
+        Job job = new Job(query, sequence.incrementAndGet(), budget, language);
         job.addProgress("排隊中…");
         job.task = () -> run(key, job);
         try {
@@ -263,10 +292,15 @@ public class SearchService {
      *         false：查詢不存在、已經搜完，或還有別人在等
      */
     public boolean cancel(String rawQuery, String clientId) {
+        return cancel(rawQuery, clientId, null);
+    }
+
+    /** 同上，language 要和搜尋時送的一樣（輸入語言是 key 的一部分）。 */
+    public boolean cancel(String rawQuery, String clientId, String language) {
         if (rawQuery == null || QueryScope.isTooLong(rawQuery)) {
             return false;
         }
-        String key = QueryScope.clean(rawQuery).toLowerCase(Locale.ROOT);
+        String key = key(QueryScope.clean(rawQuery), normalizeLanguage(language));
         Job job = jobs.get(key);
         if (job == null) {
             return false;
@@ -299,6 +333,7 @@ public class SearchService {
                 if (job.budget != null) {
                     real.withTimeBudget(job.budget); // 搜尋一次只跑一個（單一 worker），直接換掉引擎的上限
                 }
+                real.withInputLanguage(job.language); // 每次都設定（null = 自動判斷），不沿用上一個人的選擇
             }
             SearchResponse response = searchEngine.search(job.query);
             if (job.cancelled) {

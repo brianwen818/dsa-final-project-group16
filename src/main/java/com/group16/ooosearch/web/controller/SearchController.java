@@ -54,10 +54,13 @@ public class SearchController {
     @GetMapping("/search")
     public ResponseEntity<?> search(@RequestParam(name = "q", required = false) String query,
                                     @RequestParam(name = "budget", required = false) Integer budgetSeconds,
-                                    @RequestParam(name = "cid", required = false) String clientId) {
+                                    @RequestParam(name = "cid", required = false) String clientId,
+                                    @RequestParam(name = "lang", required = false) String language) {
         try {
             // budget：首頁選的搜尋時間上限（秒）；沒給時用 application.properties 的預設值
-            SearchService.Outcome outcome = searchService.searchOrWait(query, wait, budgetSeconds, clientId(clientId));
+            // lang：首頁選的輸入語言（ko、ja、fr…）；沒給或 auto 時自動判斷
+            SearchService.Outcome outcome = searchService.searchOrWait(query, wait, budgetSeconds, clientId(clientId),
+                    language);
             if (outcome.isDone()) {
                 return ResponseEntity.ok(outcome.result());
             }
@@ -80,8 +83,9 @@ public class SearchController {
     /** 使用者反悔：取消還在排隊或搜尋中的查詢（已經搜完或不存在時回傳 cancelled=false，不算錯誤）。 */
     @DeleteMapping("/search")
     public Map<String, Object> cancel(@RequestParam(name = "q", required = false) String query,
-                                      @RequestParam(name = "cid", required = false) String clientId) {
-        return Map.of("cancelled", searchService.cancel(query, clientId(clientId)));
+                                      @RequestParam(name = "cid", required = false) String clientId,
+                                      @RequestParam(name = "lang", required = false) String language) {
+        return Map.of("cancelled", searchService.cancel(query, clientId(clientId), language));
     }
 
     /** 只收合理的 id（英數字與 -，最多 64 字），其他當作沒給。 */

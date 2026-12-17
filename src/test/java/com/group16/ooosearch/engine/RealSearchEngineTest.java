@@ -115,6 +115,130 @@ class RealSearchEngineTest {
         assertEquals(List.of("chat"), translated);
     }
 
+    private RealSearchEngine withTranslator(QueryTranslator translator) {
+        return new RealSearchEngine(new PageFetcher(cache, 0, 200),
+                (q, limit) -> List.of(SITE + "pets"),
+                List.of((q, limit) -> {
+                    scopedQueries.add(q);
+                    return List.of(SITE + "ooo", SITE + "plain");
+                }),
+                keywords, dir.resolve("query-synonyms.txt"),
+                new SemanticKeywordExpander(Path.of("data", "stopwords.txt"), null, keywords), translator);
+    }
+
+    @Test
+    void otherLanguagesAreTranslatedInsteadOfRejected() {
+        // 2026-12-17 起：韓文、俄文、日文假名等不再直接擋下，先翻成中文；有漢字的翻譯優先（ネコ 之前的 貓）
+        List<String> translated = new ArrayList<>();
+        RealSearchEngine engine = withTranslator(q -> {
+            translated.add(q);
+            return q.equals("고양이") ? List.of("ネコ", "貓") : List.of();
+        });
+
+        SearchResponse response = engine.search("고양이");
+
+        assertEquals(List.of("고양이"), translated);
+        assertEquals(null, response.getFailure());
+        assertEquals("고양이", response.getQuery()); // 畫面上仍顯示使用者輸入的原文
+        assertTrue(response.getNotes().stream().anyMatch(n -> n.contains("고양이") && n.contains("貓")));
+        assertEquals(SITE + "ooo", response.getResults().get(0).getRootUrl());
+        assertTrue(scopedQueries.stream().anyMatch(q -> q.contains("貓") && q.endsWith("假面騎士OOO")));
+        assertTrue(scopedQueries.stream().noneMatch(q -> q.contains("고양이")));
+    }
+
+    @Test
+    void mixedQueryTranslatesOnlyTheForeignWord() {
+        RealSearchEngine engine = withTranslator(q -> q.equals("고양이") ? List.of("貓") : List.of());
+
+        SearchResponse response = engine.search("卡佳里 고양이");
+
+        assertEquals(null, response.getFailure());
+        assertTrue(response.getNotes().stream().anyMatch(n -> n.contains("「卡佳里 貓」")));
+    }
+
+    /** 記錄每次翻譯用的語言（null 為自動判斷）。 */
+    private static final class RecordingTranslator implements QueryTranslator {
+        final List<String> calls = new ArrayList<>();
+        final java.util.Map<String, List<String>> answers;
+
+        RecordingTranslator(java.util.Map<String, List<String>> answers) {
+            this.answers = answers;
+        }
+
+        @Override
+        public List<String> translate(String query) {
+            calls.add(query + "@auto");
+            return answers.getOrDefault(query + "@auto", List.of());
+        }
+
+        @Override
+        public List<String> translate(String query, String language) {
+            calls.add(query + "@" + language);
+            return answers.getOrDefault(query + "@" + language, List.of());
+        }
+    }
+
+    @Test
+    void chosenInputLanguageTranslatesLatinWordsWithThatLanguageOnly() {
+        // 法文 chat 是貓；選了法文就不會被當成英文的「線上聊天」
+        RecordingTranslator translator = new RecordingTranslator(java.util.Map.of(
+                "chat@fr", List.of("貓"), "chat@auto", List.of("線上聊天", "貓")));
+        RealSearchEngine engine = withTranslator(translator).withInputLanguage("fr");
+
+        SearchResponse response = engine.search("OOO chat");
+
+        assertEquals(List.of("chat@fr"), translator.calls); // OOO 是已知寫法，不翻譯
+        assertEquals(null, response.getFailure());
+        assertTrue(response.getNotes().stream().anyMatch(n -> n.contains("「OOO 貓」") && n.contains("fr")));
+        assertTrue(scopedQueries.stream().noneMatch(q -> q.contains("線上聊天")));
+    }
+
+    @Test
+    void japaneseInputLanguageAlsoTranslatesKanjiButOtherLanguagesKeepChinese() {
+        RecordingTranslator translator = new RecordingTranslator(java.util.Map.of("猫@ja", List.of("貓", "ネコ")));
+
+        withTranslator(translator).withInputLanguage("ja").search("猫");
+        assertEquals(List.of("猫@ja"), translator.calls);
+
+        translator.calls.clear();
+        withTranslator(translator).withInputLanguage("ko").search("卡佳里"); // 中文詞：選韓文也不用韓文查
+        assertTrue(translator.calls.stream().noneMatch(c -> c.endsWith("@ko")));
+    }
+
+    @Test
+    void autoAndChineseMeanAutoDetectAndUnknownLatinWordsAreKept() {
+        RecordingTranslator translator = new RecordingTranslator(java.util.Map.of("고양이@auto", List.of("貓")));
+
+        // 選了法文但翻不出來的拉丁字母詞：照原文搜尋，不當成不支援的語言擋下
+        SearchResponse kept = withTranslator(translator).withInputLanguage("fr").search("xyzzy");
+        assertTrue(translator.calls.contains("xyzzy@fr"));
+        assertTrue(!"UNSUPPORTED_LANGUAGE".equals(kept.getFailure()));
+        assertFalse(scopedQueries.isEmpty()); // 有真的去搜尋
+
+        // zh、null 都是自動判斷：韓文仍會用自動判斷翻譯
+        for (String lang : java.util.Arrays.asList("zh", null)) {
+            translator.calls.clear();
+            SearchResponse response = withTranslator(translator).withInputLanguage(lang).search("고양이");
+            assertEquals(List.of("고양이@auto"), translator.calls);
+            assertEquals(null, response.getFailure());
+        }
+    }
+
+    @Test
+    void untranslatableOrOfflineForeignQueryIsStillExplained() {
+        RealSearchEngine noMatch = withTranslator(q -> List.of());
+        RealSearchEngine offline = withTranslator(q -> {
+            throw new IOException("沒有網路");
+        });
+
+        for (RealSearchEngine engine : List.of(noMatch, offline)) {
+            SearchResponse response = engine.search("кошка");
+            assertEquals("UNSUPPORTED_LANGUAGE", response.getFailure());
+            assertTrue(response.getResults().isEmpty());
+        }
+        assertTrue(scopedQueries.isEmpty()); // 翻不出來就不連到搜尋來源
+    }
+
     @Test
     void cancelledSearchStopsBeforeCrawlingAndCanRunAgainAfterwards() {
         java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean(false);

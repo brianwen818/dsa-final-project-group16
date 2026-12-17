@@ -91,6 +91,11 @@ public class RealSearchEngine implements SearchEngine {
     private RelatedTerms relatedTerms = null;
     /** 下一次內部搜尋要額外比對的寫法（用完即清空）。 */
     private List<String> extraAliases = List.of();
+    /**
+     * 使用者在網站上選的輸入語言（Wikidata 語言代碼，例如 ko、ja、fr）；null 表示自動判斷（2026-12-17）。
+     * 只影響使用者原本的查詢：聯想詞重搜等內部的再搜尋都是中文，不套用。
+     */
+    private String inputLanguage = null;
     /** 正在跑聯想或保底用的內部搜尋（內部搜尋不再觸發聯想與保底）。 */
     private boolean inFallback = false;
     /** 正在做假面騎士備援搜尋（範圍是整個假面騎士系列，不是 OOO），見 franchiseSearch()。 */
@@ -160,6 +165,20 @@ public class RealSearchEngine implements SearchEngine {
         return this;
     }
 
+    /**
+     * 輸入語言：null 或 zh 為自動判斷；en 時外語翻譯只查英文；其他語言（ja、ko、fr…）時，查詢中不是中文、
+     * 也不是已知寫法的詞，都先用那個語言查 Wikidata 翻成中文（例如法文 chat 只當「貓」，不會變成「線上聊天」）。
+     */
+    public RealSearchEngine withInputLanguage(String language) {
+        this.inputLanguage = language == null || language.isBlank() || language.equals("zh") ? null : language;
+        return this;
+    }
+
+    /** 這一次搜尋實際套用的輸入語言（內部的再搜尋一律自動判斷）。 */
+    private String language() {
+        return inFallback ? null : inputLanguage;
+    }
+
     /** 設定動物 → 核心硬幣的橋接（createDefault 會設定；測試可不設以免連網）。 */
     public RealSearchEngine withTaxonBridge(TaxonBridge bridge) {
         this.taxonBridge = bridge;
@@ -226,12 +245,27 @@ public class RealSearchEngine implements SearchEngine {
             progress.accept(bridged.note());
         }
 
-        // 0c. 只支援中文與英文；其他語言、純符號直接回覆回答不出來（不連網）
+        // 0c. 中英文以外的語言（韓文、俄文、日文假名…）：先用 Wikidata 翻成中文再搜尋（2026-12-17）；
+        //     翻不出來、或只有符號，才直接回覆回答不出來
         QueryScope.Language language = QueryScope.language(working, synonymsFile, baseKeywords);
+        String chosen = language();
+        boolean chosenNeedsTranslation = chosen != null && !chosen.equals("en");
+        if (language == QueryScope.Language.OTHER
+                || (chosenNeedsTranslation && language == QueryScope.Language.SUPPORTED)) {
+            String translated = translateForeignTerms(working, chosen);
+            if (translated != null && !translated.equals(working)) {
+                String note = "翻譯：「" + working + "」→「" + translated + "」（Wikidata"
+                        + (chosen != null ? "，輸入語言 " + chosen : "") + "）";
+                bridgeNotes.add(note);
+                progress.accept(note);
+                working = translated;
+                language = QueryScope.language(working, synonymsFile, baseKeywords);
+            }
+        }
         if (language != QueryScope.Language.SUPPORTED) {
             String failure = language == QueryScope.Language.OTHER ? "UNSUPPORTED_LANGUAGE" : "NO_LETTERS";
             String note = language == QueryScope.Language.OTHER
-                    ? "目前只支援中文與英文（OOO 的日文角色名例外，例如「アンク」）"
+                    ? "翻不出「" + working + "」：Wikidata 找不到對應的中文，換成中文或英文試試"
                     : "查詢裡沒有文字，只有符號、表情符號或數字";
             progress.accept(note);
             return new SearchResponse(original, baseKeywords, List.of(), List.of())
@@ -728,6 +762,62 @@ public class RealSearchEngine implements SearchEngine {
     }
 
     /**
+     * 把查詢中「中英文以外的詞」逐一翻成中文（以空白分詞；中文、英文、已知寫法的詞原樣保留）。
+     * 每個詞取翻譯結果中第一個含漢字的寫法（台灣繁中優先，見 WikidataTranslator.TARGET_LANGUAGES）。
+     * 有任何一個「中英文以外文字」的詞翻不出來（或沒有網路）就回傳 null，交給呼叫端回覆不支援。
+     *
+     * <p>language 是使用者選的輸入語言（null 為自動判斷）。選了 ja、ko、fr 等語言時，不是中文、也不是已知寫法的詞
+     * 都用那個語言翻譯（選 ja 時漢字詞也翻，例如日文的「猫」）；這類拉丁字母或漢字的詞翻不出來時保留原文。
+     */
+    private String translateForeignTerms(String text, String language) throws IOException {
+        java.util.Set<String> known = new HashSet<>();
+        QueryScope.knownForms(synonymsFile, baseKeywords).forEach(f -> known.add(f.toLowerCase(java.util.Locale.ROOT)));
+        List<String> out = new ArrayList<>();
+        for (String term : text.strip().split("\\s+")) {
+            QueryScope.Language script = term.isEmpty() ? QueryScope.Language.NO_LETTERS
+                    : QueryScope.language(term, synonymsFile, baseKeywords);
+            boolean other = script == QueryScope.Language.OTHER;
+            boolean hasHan = term.codePoints().anyMatch(
+                    cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN);
+            boolean translate = other || (language != null && !language.equals("en")
+                    && script == QueryScope.Language.SUPPORTED
+                    && !known.contains(term.toLowerCase(java.util.Locale.ROOT))
+                    && (!hasHan || language.equals("ja")));
+            if (!translate) {
+                out.add(term);
+                continue;
+            }
+            checkCancelled();
+            List<String> translations;
+            try {
+                translations = language == null ? translator.translate(term) : translator.translate(term, language);
+            } catch (IOException | RuntimeException e) {
+                progress.accept("翻譯失敗：" + e.getMessage());
+                if (other) {
+                    return null;
+                }
+                out.add(term);
+                continue;
+            }
+            // 優先選關鍵字表、同義詞表裡有的寫法（例如「貓」），其次是第一個含漢字的寫法
+            String chosen = translations.stream().filter(t -> known.contains(t.toLowerCase(java.util.Locale.ROOT)))
+                    .findFirst()
+                    .or(() -> translations.stream().filter(t -> t.codePoints().anyMatch(
+                            cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN)).findFirst())
+                    .orElse(translations.isEmpty() ? null : translations.get(0));
+            if (chosen == null) {
+                if (other) {
+                    return null;
+                }
+                out.add(term); // 選了語言但翻不出來的拉丁字母、漢字詞：照原文搜尋
+                continue;
+            }
+            out.add(chosen);
+        }
+        return QueryScope.clean(String.join(" ", out));
+    }
+
+    /**
      * 關鍵字表與同義詞表都查不到查詢詞時（沒有其他寫法），才用 translator 翻譯。
      * 翻譯失敗（例如沒有網路）不中斷搜尋，只用原查詢。
      */
@@ -736,7 +826,9 @@ public class RealSearchEngine implements SearchEngine {
             return List.of();
         }
         try {
-            List<String> translations = translator.translate(query);
+            // 選了英文：外語翻譯只查英文。其他語言在第 0c 步已經逐詞翻過，這裡沿用自動判斷
+            List<String> translations = "en".equals(language()) ? translator.translate(query, "en")
+                    : translator.translate(query);
             if (!translations.isEmpty()) {
                 progress.accept("翻譯：" + query + " → " + translations);
             }

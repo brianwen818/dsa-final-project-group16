@@ -62,11 +62,23 @@ class WikidataTranslatorTest {
     }
 
     @Test
-    void chineseOrJapaneseQueryIsNotTranslated() throws IOException {
+    void chineseQueryIsNotTranslated() throws IOException {
         // 快取是空的：若有發出請求就會連網，這裡直接回傳空清單證明沒有請求
         assertEquals(List.of(), translator.translate("貓咪"));
-        assertEquals(List.of(), translator.translate("ネコ"));
+        assertEquals(List.of(), translator.translate("火野映司"));
         assertEquals(List.of(), translator.translate("  "));
+    }
+
+    @Test
+    void japaneseWithKanaIsSearchedInJapanese() throws IOException {
+        // 2026-12-17 起：含假名的查詢查日文名稱（原本日文一律不翻譯）
+        search("ねこ", "ja", "Q146");
+        search("猫が好き", "ja");
+        cache.put(WikidataTranslator.entitiesUrl(List.of("Q146")),
+                "{\"entities\":{\"Q146\":{\"labels\":{\"zh-tw\":{\"value\":\"貓\"},\"ja\":{\"value\":\"ネコ\"}}}}}");
+
+        assertEquals(List.of("貓", "ネコ"), translator.translate("ねこ"));
+        assertEquals(List.of(), translator.translate("猫が好き")); // 句子查不到概念：不翻譯
     }
 
     @Test
@@ -93,6 +105,37 @@ class WikidataTranslatorTest {
 
         assertEquals(List.of("貓", "ネコ"), result);
         assertTrue(result.stream().allMatch(WikidataTranslator::containsCjk));
+    }
+
+    @Test
+    void chosenLanguageLooksUpTheWikipediaArticleBeforeSearching() throws IOException {
+        // 法文 chat：Wikidata 搜尋的前幾名是基因、即時通訊（2026-12-17 實測）；法文維基的「Chat」條目才是貓
+        cache.put(WikidataTranslator.articleUrl("chat", "fr"),
+                "{\"query\":{\"pages\":{\"1\":{\"title\":\"Chat\",\"pageprops\":{\"wikibase_item\":\"Q146\"}}}}}");
+        search("chat", "fr", "Q14863671", "Q58199");
+        cache.put(WikidataTranslator.entitiesUrl(List.of("Q146", "Q14863671", "Q58199")), """
+                {"entities":{
+                  "Q146":{"labels":{"zh-tw":{"value":"貓"}}},
+                  "Q14863671":{"labels":{"zh-tw":{"value":"膽鹼乙醯轉移酶"}}},
+                  "Q58199":{"labels":{"zh-tw":{"value":"即時通訊"}}}
+                }}""");
+
+        assertEquals(List.of("貓", "膽鹼乙醯轉移酶", "即時通訊"), translator.translate("chat", "fr"));
+    }
+
+    @Test
+    void disambiguationPagesAndMissingArticlesFallBackToSearch() throws IOException {
+        cache.put(WikidataTranslator.articleUrl("chat", "en"), """
+                {"query":{"pages":{"1":{"title":"Chat","pageprops":{"disambiguation":"","wikibase_item":"Q405417"}}}}}""");
+        search("chat", "en", "Q58199");
+        cache.put(WikidataTranslator.entitiesUrl(List.of("Q58199")),
+                "{\"entities\":{\"Q58199\":{\"labels\":{\"zh-tw\":{\"value\":\"即時通訊\"}}}}}");
+        assertEquals(List.of("即時通訊"), translator.translate("chat", "en"));
+
+        // 條目不存在（沒有 pageprops）：也改用搜尋
+        cache.put(WikidataTranslator.articleUrl("xyzzy", "de"), "{\"query\":{\"pages\":{\"-1\":{\"missing\":\"\"}}}}");
+        search("xyzzy", "de");
+        assertEquals(List.of(), translator.translate("xyzzy", "de"));
     }
 
     @Test

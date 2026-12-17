@@ -23,7 +23,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Wikidata 的每個概念都有各語言的名稱，例如「貓」（Q146）有中文「貓」、日文「ネコ」、法文「chat」。
  * 不需要使用者指定輸入語言，只依文字系統決定要查哪些語言：
  * <ul>
- *   <li>含漢字或假名：已經是中日文，不翻譯。</li>
+ *   <li>只有漢字（沒有假名）：已經是中文，不翻譯。</li>
+ *   <li>含假名：日文，查日文名稱（2026-12-17：「ねこ」→「貓」；原本日文一律不翻譯）。</li>
  *   <li>韓文、俄文等：由字母決定語言。</li>
  *   <li>拉丁字母：分不出是英、法、德文…，所以幾種常見語言都查。</li>
  * </ul>
@@ -44,6 +45,7 @@ public class WikidataTranslator implements QueryTranslator {
     static final int MAX_ENTITIES = 3;
 
     private static final Pattern CJK = Pattern.compile("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}]");
+    private static final Pattern KANA = Pattern.compile("[\\p{IsHiragana}\\p{IsKatakana}]");
 
     private final PageFetcher fetcher;
     private final JsonMapper json = JsonMapper.builder().build();
@@ -55,14 +57,68 @@ public class WikidataTranslator implements QueryTranslator {
     @Override
     public List<String> translate(String query) throws IOException {
         String q = query.strip();
-        if (q.isEmpty() || containsCjk(q)) {
-            return List.of();
+        boolean japanese = KANA.matcher(q).find();
+        if (q.isEmpty() || (!japanese && containsCjk(q))) {
+            return List.of(); // 中文不翻譯
         }
-        List<String> ids = searchEntities(q, languagesFor(q));
+        List<String> ids = searchEntities(q, japanese ? List.of("ja") : languagesFor(q));
         if (ids.isEmpty()) {
             return List.of();
         }
         return labels(ids, q);
+    }
+
+    /**
+     * 只用使用者指定的語言查（不依文字系統猜，也不跳過漢字：選日文時「猫」也會查日文名稱）。
+     * language 為 null 時同 {@link #translate(String)}。
+     *
+     * <p>先查那個語言的維基百科有沒有這個標題的條目（會跟著重新導向，消歧義頁不算）：條目通常就是這個詞最主要的意思
+     * （法文維基「Chat」是貓；「ねこ」導向「ネコ」）。Wikidata 的搜尋排名對常見詞很差：法文 chat 的前 5 名是基因、
+     * 即時通訊、姓氏，沒有貓（2026-12-17 實測），所以搜尋只當備援，排在條目之後。
+     */
+    @Override
+    public List<String> translate(String query, String language) throws IOException {
+        if (language == null || language.isBlank()) {
+            return translate(query);
+        }
+        String q = query.strip();
+        if (q.isEmpty()) {
+            return List.of();
+        }
+        Set<String> ids = new LinkedHashSet<>();
+        String article = articleEntity(q, language);
+        if (article != null) {
+            ids.add(article);
+        }
+        ids.addAll(searchEntities(q, List.of(language)));
+        List<String> list = new ArrayList<>(ids).subList(0, Math.min(ids.size(), MAX_ENTITIES));
+        return list.isEmpty() ? List.of() : labels(list, q);
+    }
+
+    /** 維基百科標題查條目：跟著重新導向，取得對應的 Wikidata 概念（消歧義頁回傳 null）。 */
+    static String articleUrl(String query, String lang) {
+        return "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&prop=pageprops"
+                + "&ppprop=wikibase_item%7Cdisambiguation&redirects=1&titles=" + encode(query);
+    }
+
+    private String articleEntity(String query, String lang) {
+        JsonNode pages;
+        try {
+            pages = request(articleUrl(query, lang)).path("query").path("pages");
+        } catch (IOException | RuntimeException e) {
+            return null; // 維基百科查不到或連不上：改用 Wikidata 搜尋
+        }
+        for (JsonNode page : pages) {
+            JsonNode props = page.path("pageprops");
+            if (props.has("disambiguation")) {
+                continue;
+            }
+            String id = props.path("wikibase_item").asString("");
+            if (!id.isEmpty()) {
+                return id;
+            }
+        }
+        return null;
     }
 
     /** 文字是否含漢字或假名。 */

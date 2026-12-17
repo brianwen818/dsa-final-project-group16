@@ -27,6 +27,12 @@ budgetSelect.addEventListener("change", () => {
   } catch (_) {}
 });
 const budgetSeconds = () => Number(budgetSelect.value) || DEFAULT_BUDGET;
+
+// 首頁的「輸入語言」（2026-12-17）：預設「自動判斷」，每次開網頁都從自動判斷開始（不記住）。
+// 選了語言時送 lang=ko 等，伺服器用那個語言查 Wikidata 翻成中文；快取也依語言分開
+const langSelect = document.getElementById("lang-select");
+const inputLanguage = () => (langSelect && langSelect.value !== "auto" ? langSelect.value : "");
+const langParam = (lang) => (lang ? `&lang=${encodeURIComponent(lang)}` : "");
 /** 「1 分鐘」「90 秒」這類給人看的時間。 */
 const formatSeconds = (s) => (s % 60 === 0 ? I18n.t("time.min", { n: s / 60 }) : I18n.t("time.sec", { n: s }));
 let currentSearch = 0; // 每次新搜尋 +1；舊搜尋的回應到達時直接忽略
@@ -50,8 +56,8 @@ function setSearching(on) {
 }
 
 /** 通知伺服器不用再搜了（排隊中的移出佇列，搜尋中的提早停下）。離開網頁時也要送得出去，所以用 keepalive。 */
-function sendCancel(query) {
-  fetch(`/api/search?q=${encodeURIComponent(query)}&cid=${encodeURIComponent(CLIENT_ID)}`, {
+function sendCancel(query, lang = "") {
+  fetch(`/api/search?q=${encodeURIComponent(query)}&cid=${encodeURIComponent(CLIENT_ID)}${langParam(lang)}`, {
     method: "DELETE",
     keepalive: true,
   }).catch(() => {});
@@ -63,11 +69,11 @@ function sendCancel(query) {
  */
 function cancelSearch({ silent = false } = {}) {
   if (!active) return;
-  const { query, controller } = active;
+  const { query, controller, lang } = active;
   active = null;
   currentSearch++; // 舊搜尋的迴圈看到 token 不同就直接結束
   controller.abort();
-  sendCancel(query);
+  sendCancel(query, lang);
   lastData = null;
   if (silent) return;
   if (typeof Cutscene !== "undefined") Cutscene.stop();
@@ -88,7 +94,7 @@ document.addEventListener("keydown", (e) => {
 });
 // 關掉或離開網頁：搜尋還沒好就告訴伺服器不用搜了，不佔排隊名額
 window.addEventListener("pagehide", () => {
-  if (active) sendCancel(active.query);
+  if (active) sendCancel(active.query, active.lang);
 });
 
 // 搜尋框的輸入建議（關鍵字表與同義詞表）
@@ -287,12 +293,13 @@ async function runSearch(rawQuery, { henshin = null } = {}) {
   const query = (rawQuery || "").trim();
   if (!query) return;
   hideSuggestions();
-  if (active && active.query === query) return; // 同一個查詢已經在搜尋（例如連按兩次 Enter）
+  if (active && active.query === query && active.lang === inputLanguage()) return; // 同一個查詢已經在搜尋（例如連按兩次 Enter）
   cancelSearch({ silent: true }); // 搜尋中改搜別的詞：先取消上一個，伺服器不必把它搜完
 
   const token = ++currentSearch;
   const controller = new AbortController();
-  active = { token, query, controller };
+  const lang = inputLanguage(); // 搜尋途中改選單不影響這一次（取消時要送同一個語言）
+  active = { token, query, controller, lang };
   setSearching(true);
   lastData = null;
   resultsSection.innerHTML = "";
@@ -315,7 +322,7 @@ async function runSearch(rawQuery, { henshin = null } = {}) {
   try {
     while (Date.now() < giveUpAt) {
       const res = await fetch(
-        `/api/search?q=${encodeURIComponent(query)}&budget=${budget}&cid=${encodeURIComponent(CLIENT_ID)}`,
+        `/api/search?q=${encodeURIComponent(query)}&budget=${budget}&cid=${encodeURIComponent(CLIENT_ID)}${langParam(lang)}`,
         { signal: controller.signal });
       if (token !== currentSearch) return; // 使用者已經開始新的搜尋或取消了
       const data = await readJson(res);
@@ -378,7 +385,7 @@ async function runSearch(rawQuery, { henshin = null } = {}) {
     // 等太久了：前端放棄，也請伺服器停下（已抓到的網頁仍在網頁快取裡）
     active = null;
     setSearching(false);
-    sendCancel(query);
+    sendCancel(query, lang);
     showStatus(() => I18n.t("status.tooSlow"), true);
     await fail(token, "ERROR", query, [], false, true);
   } catch (err) {

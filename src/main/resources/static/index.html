@@ -7,11 +7,11 @@
   <title>OOO 資料搜尋器 — 假面騎士OOO 搜尋引擎</title>
   <!-- ?v=：CSS、JS 改了就把日期換掉（例如 20261214b → 20261215）。Cloudflare 讓瀏覽器把 CSS、JS 存 4 小時，
        網址不變的話手機會繼續用舊檔，新功能（例如取消搜尋）就不會出現 -->
-  <link rel="stylesheet" href="/style.css?v=20261214j" />
-  <link rel="stylesheet" href="/decor.css?v=20261214j" />
-  <link rel="stylesheet" href="/finisher.css?v=20261214j" />
-  <link rel="stylesheet" href="/theme-city.css?v=20261214j" />
-  <link rel="stylesheet" href="/reveal.css?v=20261214j" />
+  <link rel="stylesheet" href="/style.css?v=20261217b" />
+  <link rel="stylesheet" href="/decor.css?v=20261217b" />
+  <link rel="stylesheet" href="/finisher.css?v=20261217b" />
+  <link rel="stylesheet" href="/theme-city.css?v=20261217b" />
+  <link rel="stylesheet" href="/reveal.css?v=20261217b" />
 </head>
 <body class="theme-city">
   <a class="skip-link" href="#results-section" data-i18n="skip">跳到搜尋結果</a>
@@ -101,7 +101,7 @@
       </div>
 
       <form id="search-form" class="search-box" role="search" aria-label="搜尋假面騎士OOO 資料" data-i18n-aria-label="search.formLabel">
-        <label for="query-input" class="search-label" data-i18n="search.label">關鍵字或問題（中文、英文）</label>
+        <label for="query-input" class="search-label" data-i18n="search.label">關鍵字或問題（中文、英文；其他語言會自動翻譯）</label>
         <div class="search-row">
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" />
@@ -132,6 +132,19 @@
             <!-- 最多 1 分鐘（2026-12-14）：多人同時使用時查詢要排隊，不讓單一查詢佔太久；伺服器也限制在 60 秒 -->
             <option value="30" data-i18n="budget.30">30 秒</option>
             <option value="60" selected data-i18n="budget.60">1 分鐘</option>
+          </select>
+          <label for="lang-select" data-i18n="lang.label">輸入語言</label>
+          <!-- 2026-12-17：預設自動判斷（中英文直接搜，其他文字用 Wikidata 翻成中文）；選了語言就只用那個語言翻譯。
+               語言名稱用各自的文字寫，不跟著介面語言切換 -->
+          <select id="lang-select">
+            <option value="auto" selected data-i18n="lang.auto">自動判斷</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+            <option value="ko">한국어</option>
+            <option value="ru">Русский</option>
+            <option value="fr">Français</option>
+            <option value="de">Deutsch</option>
+            <option value="es">Español</option>
           </select>
           <span id="budget-help" class="budget-help" data-i18n-html="budget.help"><strong class="budget-warn">⚠ 搜尋觸及上限時，結果可能不完整</strong>（時間到就先顯示已經找到的網站；抓到的網頁會保留，同一個詞再搜一次通常就完整了）</span>
         </div>
@@ -231,11 +244,11 @@
   <footer class="footer">
     <div class="container" data-i18n="footer">Data Structure Final Project Group 16 — 假面騎士OOO 搜尋引擎</div>
   </footer>
-  <script src="/i18n.js?v=20261214j"></script>
-  <script src="/bgm.js?v=20261214j"></script>
-  <script src="/cutscene.js?v=20261214j"></script>
-  <script src="/finisher.js?v=20261214j"></script>
-  <script src="/reveal.js?v=20261214j"></script>
-  <script src="/app.js?v=20261214j"></script>
+  <script src="/i18n.js?v=20261217b"></script>
+  <script src="/bgm.js?v=20261217b"></script>
+  <script src="/cutscene.js?v=20261217b"></script>
+  <script src="/finisher.js?v=20261217b"></script>
+  <script src="/reveal.js?v=20261217b"></script>
+  <script src="/app.js?v=20261217b"></script>
 </body>
 </html>

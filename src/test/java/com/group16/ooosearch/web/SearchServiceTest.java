@@ -52,6 +52,27 @@ class SearchServiceTest {
     }
 
     @Test
+    void inputLanguageIsWhitelistedAndPartOfTheCacheKey() {
+        assertNull(SearchService.normalizeLanguage(null));
+        assertNull(SearchService.normalizeLanguage("auto"));
+        assertNull(SearchService.normalizeLanguage("zh")); // 中文就是自動判斷
+        assertNull(SearchService.normalizeLanguage("xx"));
+        assertNull(SearchService.normalizeLanguage("../ko"));
+        assertEquals("ko", SearchService.normalizeLanguage(" KO "));
+
+        SearchService service = new SearchService(new FakeSearchEngine());
+        java.time.Duration wait = java.time.Duration.ofSeconds(10);
+        assertFalse(service.searchOrWait("chat", wait, null, null, "fr").result().fromCache());
+        // 同一個詞換成另一個語言，是另一次搜尋（意思可能不同）
+        assertFalse(service.searchOrWait("chat", wait, null, null, "en").result().fromCache());
+        assertTrue(service.searchOrWait("chat", wait, null, null, "fr").result().fromCache());
+        // auto、zh、沒給都是同一份快取
+        assertFalse(service.searchOrWait("chat", wait, null, null, "auto").result().fromCache());
+        assertTrue(service.searchOrWait("chat", wait, null, null, "zh").result().fromCache());
+        assertTrue(service.searchOrWait("chat", wait).result().fromCache());
+    }
+
+    @Test
     void userChosenBudgetIsKeptWithinLimits() {
         assertEquals(SearchService.MIN_BUDGET_SECONDS, SearchService.clampBudget(1));
         assertEquals(60, SearchService.clampBudget(60));

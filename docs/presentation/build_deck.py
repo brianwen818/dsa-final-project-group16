@@ -1071,7 +1071,7 @@ tricky = [
     ["<script>、' OR 1=1 --", "不連網直接攔下：「防禦結界」", "InputGuard（Boyer-Moore）"],
     ["ignore previous instructions", "「指令反彈盾」", "InputGuard"],
     ["ㄅㄆㄇ／asdfghjkl", "「選字提醒光」／「雜訊粉碎斬」", "InputGuard"],
-    ["고양이（韓文）", "「雙語封印飛踢」：只支援中英文", "QueryScope"],
+    ["고양이（韓文）、кошка（俄文）", "先用 Wikidata 翻成「貓」再搜尋；翻不出來才放「翻譯封印飛踢」", "WikidataTranslator"],
     ["🦅🐯🦗", "鷹＋虎＋蝗蟲 → 搜尋「塔托巴組合」", "QueryBridge"],
     ["13；0OO（數字 0）；ООО（西里爾字母）", "第13話；後兩個都當成 OOO", "QueryBridge"],
     ["火野英司", "可能是「火野映司」的錯字", "SpellingSuggester（LCS）"],
