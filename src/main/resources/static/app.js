@@ -757,7 +757,7 @@ function renderPassage(p, highlightTerms) {
   const imgHtml = p.imageUrl
     ? `<figure class="passage-figure">
          <img src="${escapeAttr(p.imageUrl)}" alt="${escapeAttr(pathLabel)}"
-              loading="lazy" onerror="this.closest('figure').remove()" />
+              loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('figure').remove()" />
          ${captionHtml}
        </figure>`
     : "";
