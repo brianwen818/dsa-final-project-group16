@@ -37,3 +37,8 @@ ooo-media-resources.zip
 # 重新產生：py docs/presentation/build_deck.py
 docs/presentation/*.pptx
 docs/presentation/build/
+# 繳交用 zip（內含版權素材，約 180 MB，不上傳 GitHub）
+final-version-zip/
+# 結案報告的網站截圖（含官方圖片與影片畫面）與修訂前備份
+docs/final-report/screenshots/
+docs/final-report/*.bak.docx
